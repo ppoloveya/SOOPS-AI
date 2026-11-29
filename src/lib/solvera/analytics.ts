@@ -11,6 +11,8 @@ export const APP_EVENTS = [
   "experiment_start", "experiment_done",
   // 사진 일기: 사진을 남겼다는 사실만 센다(사진은 서버로 보내지 않는다)
   "photo_added",
+  // 물어보기: 질문을 했다는 사실만 센다(질문 내용은 저장하거나 보내지 않는다)
+  "ask_question",
 ] as const;
 export type AppEvent = typeof APP_EVENTS[number];
 
