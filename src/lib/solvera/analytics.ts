@@ -9,6 +9,8 @@ export const APP_EVENTS = [
   "log_saved", "reminder_set", "install_click",
   // 에이전트 제안이 행동으로 이어지는지(제안 수행률): 내 실험을 시작했을 때, 오늘 "해봤어요"를 눌렀을 때
   "experiment_start", "experiment_done",
+  // 사진 일기: 사진을 남겼다는 사실만 센다(사진은 서버로 보내지 않는다)
+  "photo_added",
 ] as const;
 export type AppEvent = typeof APP_EVENTS[number];
 
