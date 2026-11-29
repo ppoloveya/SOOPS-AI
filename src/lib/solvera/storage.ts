@@ -3,6 +3,7 @@ import { hasCompletedChallenge } from "./streak.ts";
 import { normalizePlantName } from "./plantShare.ts";
 import { normalizeStarts } from "./period.ts";
 import { normalizeExperiment } from "./experiment-shape.ts";
+import { normalizeCalendarContexts, normalizeHealth } from "./integrations-shape.ts";
 
 export function loadSession(): RecoverySession | null {
   if (typeof window === "undefined") return null;
@@ -51,6 +52,8 @@ function migrate(data: any): RecoverySession | null {
     region: typeof data.region === "string" ? data.region : undefined,
     periodStarts: normalizeStarts(Array.isArray(data.periodStarts) ? data.periodStarts.filter((d: unknown): d is string => typeof d === "string") : []),
     experiment: normalizeExperiment(data.experiment),
+    calendarContexts: normalizeCalendarContexts(data.calendarContexts),
+    health: normalizeHealth(data.health),
     completed: hasCompletedChallenge(Array.isArray(data.dailyLogs) ? data.dailyLogs : []),
   };
   return session;

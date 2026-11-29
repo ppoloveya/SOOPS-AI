@@ -133,6 +133,22 @@ export interface RecoverySession {
   profileDone?: boolean;
   /** 지금 하고 있는(또는 방금 끝난) "내 실험". 이 기기에만 저장한다 */
   experiment?: Experiment;
+  /** 구글 캘린더에서 읽은 날짜별 맥락(여행·야외·술자리). 일정 제목은 저장하지 않고 범주만 이 기기에 둔다 */
+  calendarContexts?: Record<string, ContextKey[]>;
+  /** 건강 앱 내보내기 파일에서 가져온 날짜별 수면·운동. 이 기기에만 저장한다 */
+  health?: HealthData;
+}
+
+export interface HealthDay {
+  sleepMinutes?: number;
+  bedtime?: string;
+  wakeTime?: string;
+  exerciseType?: ExerciseKey;
+}
+
+export interface HealthData {
+  days: Record<string, HealthDay>;
+  importedAt: string;
 }
 
 /** 일주일 동안 요인 하나를 늘리거나 줄여 보고, 끝나면 같은 방식으로 다시 비교하는 실험 */
