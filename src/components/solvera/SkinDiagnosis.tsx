@@ -147,6 +147,7 @@ export function SkinDiagnosis() {
       <div className="text-center">
         <div className="mx-auto w-fit border border-white/80 px-4 py-1.5 text-[10px] tracking-brand text-charcoal/70 uppercase">SOOPS-AI · 피부비서</div>
         <h1 className="mt-4 text-[24px] font-semibold leading-[1.35] text-ink">AI 피부 진단</h1>
+        <ClinicalBadges />
       </div>
       {!result && !loading && (
         <SoopsSays className="mt-4">사진이랑 지금 느끼는 점을 알려주세요. 여드름 유형과 단계, 수분·유분까지 보고 오늘 할 일을 알려드릴게요.</SoopsSays>
@@ -259,6 +260,27 @@ function ScanningView({ url, step, fast }: { url: string; step: number; fast: bo
       </ol>
       <SoopsSays mood="think" className="mt-4">사진을 꼼꼼히 들여다보고 있어요{fast ? "…" : ". 보통 20~40초 걸려요."}</SoopsSays>
     </section>
+  );
+}
+
+/**
+ * 전문성 표시. 모두 실제로 이 분석에 쓰는 기준이다.
+ * 자문해 주는 피부과 전문의가 생기면 EXPERT_CREDIT에 "○○○ 피부과 전문의 자문"처럼 적으면 배지 맨 앞에 나온다.
+ * (실제 협업 없이 "전문의 공동 개발"이라고 쓰면 허위 표시가 된다.)
+ */
+const EXPERT_CREDIT = "";
+const CLINICAL_BASIS = ["피부과 진료 기준 기반", "IGA 임상 중증도 0~4", "병변 7종 분류", "수분·유분·홍조 분석"];
+
+function ClinicalBadges() {
+  const items = EXPERT_CREDIT ? [EXPERT_CREDIT, ...CLINICAL_BASIS] : CLINICAL_BASIS;
+  return (
+    <div className="mt-3 flex flex-wrap justify-center gap-1.5" aria-label="분석 기준">
+      {items.map((t, i) => (
+        <span key={t} className={`rounded-full border px-2.5 py-1 text-[10.5px] font-semibold ${i === 0 && EXPERT_CREDIT ? "border-plum bg-plum text-white" : "border-plum/20 bg-white/55 text-plum"}`}>
+          {i === 0 ? "✓ " : ""}{t}
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -460,7 +482,7 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
 
       <section className="dx-rise rounded-2xl bg-gradient-to-br from-plum-deep to-plum p-5 text-white shadow-[0_24px_54px_-32px_rgba(44,26,83,0.6)]" style={{ animationDelay: ".1s" }}>
         <div className="flex items-center justify-between text-[10px] tracking-brand text-white/60 uppercase">
-          <span>Diagnosis</span><span>신뢰도 {d.confidence}</span>
+          <span>Diagnosis</span><span>IGA Clinical Scale</span>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <h2 className="text-[22px] font-semibold leading-tight">{d.acneType}</h2>
@@ -480,6 +502,9 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
           {GRADES.map(g => <span key={g.grade} className={g.grade === d.grade ? "font-bold text-white" : ""}>{g.label}</span>)}
         </div>
         <p className="mt-3 text-[12px] leading-[1.5] text-white/80">{GRADES[d.grade].detail}</p>
+        <p className="mt-3 border-t border-white/15 pt-3 text-[10.5px] leading-[1.5] text-white/60">
+          피부과 임상에서 쓰는 IGA(Investigator's Global Assessment) 0~4 중증도 기준으로 판정했어요.
+        </p>
       </section>
 
       {d.lesions.length > 0 && (

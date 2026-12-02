@@ -507,7 +507,7 @@ input[type="range"].brand-slider::-moz-range-thumb {
 
 /* SOOPS-AI 캐릭터 */
 .soops-bob { animation: soops-bob 3.2s ease-in-out infinite; }
-.soops-blink { animation: soops-blink 4.5s infinite; transform-origin: 60px 58px; transform-box: view-box; }
+.soops-blink { animation: soops-blink 4.5s infinite; transform-origin: 60px 70px; transform-box: view-box; }
 .soops-scan { animation: soops-scan 1.6s ease-in-out infinite; transform-box: view-box; }
 .soops-bubble { animation: dx-rise .5s ease-out both; }
 @keyframes soops-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
