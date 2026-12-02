@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Copy, Info, Instagram, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
 import { BloomFlower } from "./BloomFlower";
 import { FlowerGarden } from "./FlowerGarden";
 import { PlantIdentity } from "./PlantIdentity";
@@ -282,6 +283,11 @@ function Landing({ hasSession, onStart, onResume, onDemo, onQuick }: { hasSessio
         <div className="w-full mt-6 space-y-3">
           <PrimaryButton onClick={onQuick}>10초만 해볼게요</PrimaryButton>
           <PrimaryButton onClick={onStart} variant="outline">7일 기록 시작하기</PrimaryButton>
+          <Link to="/diagnosis"
+            className="glass-lucky relative flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-5 text-[13px] font-bold tracking-[0.08em] transition-all duration-200 hover:bg-white/45 active:scale-[0.98]">
+            AI 피부 진단 받기
+            <span className="rounded-full bg-plum px-1.5 py-0.5 text-[9px] font-bold tracking-[0.06em] text-white">NEW</span>
+          </Link>
           {hasSession && <PrimaryButton onClick={onResume} variant="outline">이어서 기록하기</PrimaryButton>}
           <PrimaryButton onClick={onDemo} variant="ghost">데모 리포트 보기</PrimaryButton>
         </div>

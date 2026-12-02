@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { diagnoseSkin } from "@/lib/solvera/diagnose.functions";
 import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
 import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
@@ -141,6 +142,7 @@ export function SkinDiagnosis() {
 
   return (
     <div ref={top} className="min-h-full px-5 pb-12 pt-14 text-left md:pt-16">
+      <Link to="/" className="mb-4 inline-block text-[12px] text-charcoal/65 underline-offset-2 hover:underline">← SOOPSAI 처음으로</Link>
       <div className="text-center">
         <div className="mx-auto w-fit border border-white/80 px-4 py-1.5 text-[10px] tracking-brand text-charcoal/70 uppercase">AI Skin Clinic</div>
         <h1 className="mt-4 text-[24px] font-semibold leading-[1.35] text-ink">AI 피부과 전문의가<br />사진을 봐드려요</h1>
