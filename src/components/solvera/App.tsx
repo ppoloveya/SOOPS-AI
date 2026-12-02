@@ -438,7 +438,6 @@ function Consent({ onBack, onNext }: { onBack: () => void; onNext: (cloud: boole
         {[
           ["하루 30초", "매일 한 번 누르면 돼요."],
           ["내 기기에만 저장", "아래 선택에 동의하지 않으면 서버로 보내지 않아요."],
-          ["진단이 아니에요", "내 기록을 정리해주는 서비스예요."],
           ["익명 사용 통계", "앱을 연 횟수 같은 사건 이름만 보내요. 피부 기록과 메모는 포함하지 않고, 브라우저의 '추적 안 함'을 켜면 보내지 않아요."],
         ].map(([t, d]) => (
           <Card key={t} className="flex gap-3">
@@ -1262,7 +1261,6 @@ function Report({ session, demoMode, onBack, onReset, onNext, priors, onWithdraw
       `나의 유형: ${rtype.label}${rtype.tentative ? " (잠정)" : ""}`,
       `다음 7일: ${action.title}`,
       ...results.map(result => `${result.label}: ${result.start}점 → ${result.end}점`),
-      "내 기록 기준이며 진단이나 원인 판정은 아니에요.",
       window.location.origin,
     ].filter(Boolean);
     const text = lines.join("\n");
@@ -1317,7 +1315,7 @@ function Report({ session, demoMode, onBack, onReset, onNext, priors, onWithdraw
               <p className="mt-1 font-serif text-[16px] leading-[1.45] text-white/95">{action.title}</p>
             </div>
           </div>
-          <p className="relative z-10 mt-4 text-[10px] text-white/55">내 기록 기준이에요 · 진단이나 원인 판정은 아니에요</p>
+          <p className="relative z-10 mt-4 text-[10px] text-white/55">내 기록 기준이에요</p>
         </div>
 
         {/* 한눈에 */}

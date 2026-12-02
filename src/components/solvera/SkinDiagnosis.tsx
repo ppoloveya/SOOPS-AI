@@ -226,7 +226,7 @@ export function SkinDiagnosis() {
         </div>
       )}
 
-      <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPSAI AI Skin Clinic · 데모데이 시연 · 사진은 저장하지 않아요</p>
+      <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPSAI AI Skin Clinic · 사진은 저장하지 않아요</p>
     </div>
   );
 }

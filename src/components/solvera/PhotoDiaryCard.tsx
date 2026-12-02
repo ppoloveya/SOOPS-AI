@@ -9,7 +9,7 @@ const MAX_THUMBS = 14;
 
 /**
  * 사진 일기. 오늘의 사진을 남기고 시간순으로 비교한다. 사진은 이 기기에만 저장하며 서버로 보내지 않는다.
- * 사진으로 진단하거나 점수를 매기지 않는다. 전문의 감수와 검증을 마치기 전까지는 기록과 비교만 한다.
+ * 이 카드는 기록과 비교만 한다. 사진 분석은 /diagnosis(AI 피부 진단)에서 따로 한다.
  */
 export function PhotoDiaryCard() {
   const [photos, setPhotos] = useState<Shown[]>([]);
@@ -110,7 +110,7 @@ export function PhotoDiaryCard() {
       )}
 
       <p className="mt-3 text-[11px] leading-[1.5] text-muted-foreground">
-        사진은 서버로 보내지 않고, 저장할 때 사진 속 위치 정보는 지워져요. 이 앱은 사진으로 진단하지 않아요. 전문의 감수 분석은 준비 중이에요.
+        사진은 서버로 보내지 않고, 저장할 때 사진 속 위치 정보는 지워져요. 사진으로 여드름 유형과 단계를 보고 싶다면 첫 화면의 'AI 피부 진단'을 이용해 보세요.
       </p>
       {photos.length > 0 && (
         <button type="button" className="mt-2 text-[11px] text-charcoal/60 underline underline-offset-2"

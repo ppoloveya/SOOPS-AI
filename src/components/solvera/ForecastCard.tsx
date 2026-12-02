@@ -26,7 +26,7 @@ export function ForecastCard({ session }: { session: RecoverySession }) {
             </p>
           )}
           <p className="mt-2 text-[11px] leading-[1.5] text-muted-foreground">
-            지난 {result.testedDays}일을 하루씩 앞서 예측해 확인했을 때 평소 비율만 말하는 것보다 잘 맞았어요. 자가 기록에 기반한 가능성이며 진단이나 확정 예측이 아니에요.
+            지난 {result.testedDays}일을 하루씩 앞서 예측해 확인했을 때 평소 비율만 말하는 것보다 잘 맞았어요. 내 기록을 바탕으로 한 예측이에요.
           </p>
         </>
       ) : result.status === "insufficient" ? (

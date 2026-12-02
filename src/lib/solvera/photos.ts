@@ -1,7 +1,7 @@
 /**
  * 사진 일기. 사진은 이 기기의 IndexedDB에만 저장하고 서버로 보내지 않는다.
  * 저장할 때 캔버스에 다시 그려 JPEG로 만들기 때문에 원본의 위치·기기 정보(EXIF)가 남지 않는다.
- * 이 파일은 사진으로 진단하거나 점수를 매기지 않는다(전문의 감수·검증 전).
+ * 이 파일은 사진 저장만 한다. 사진 분석은 diagnosis.ts(/diagnosis)에서 한다.
  */
 export const PHOTO_MAX_SIDE = 1024;
 export const PHOTO_QUALITY = 0.85;

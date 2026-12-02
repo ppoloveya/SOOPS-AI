@@ -67,7 +67,7 @@ export function AskCard({ session }: { session: RecoverySession }) {
       </form>
 
       <p className="mt-2 text-[11px] leading-[1.5] text-muted-foreground">
-        진단이나 치료 조언, 제품 효과는 답하지 않아요. 질문은 저장하거나 서버로 보내지 않고, 숫자는 내 기록에서만 가져와요.
+        사진으로 여드름 유형과 단계를 보고 싶다면 첫 화면의 'AI 피부 진단'을 이용해 보세요. 질문은 저장하거나 서버로 보내지 않고, 숫자는 내 기록에서만 가져와요.
       </p>
     </div>
   );
