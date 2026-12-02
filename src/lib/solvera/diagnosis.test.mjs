@@ -9,7 +9,9 @@ test("a well-formed model answer is kept as is", () => {
     image_usable: true, image_issue: "", acne_type: "화농성 여드름", is_pustular: true, iga_grade: 3,
     confidence: "보통", lesions: [{ type: "농포", count: 6, location: "오른쪽 볼" }],
     findings: "볼에 농포가 보여요.", note_reflection: "통증을 반영했어요.", doctor_comment: "짜지 마세요.",
-    care_tips: ["순한 세안"], avoid: ["손으로 만지기"], referral: "피부과 진료 권장", referral_reason: "농포가 많아요.",
+    skin_condition: { hydration: 35, oiliness: 80, redness: 60, smoothness: 40, skin_type: "복합성", basis: "볼은 각질, T존은 번들거려요." },
+    other_conditions: [{ name: "확장된 모공", level: "중간", note: "볼 모공이 커 보여요." }],
+    action_plan: [{ when: "오늘 밤", action: "약산성 클렌저로 30초 세안", why: "자극을 줄여요." }], avoid: ["손으로 만지기"], referral: "피부과 진료 권장", referral_reason: "농포가 많아요.",
   });
   assert.equal(d.usable, true);
   assert.equal(d.acneType, "화농성 여드름");
@@ -17,6 +19,22 @@ test("a well-formed model answer is kept as is", () => {
   assert.equal(d.gradeLabel, "중등도");
   assert.deepEqual(d.lesions, [{ type: "농포", count: 6, location: "오른쪽 볼" }]);
   assert.equal(d.referral, "피부과 진료 권장");
+  assert.deepEqual(d.skin, { hydration: 35, hydrationLabel: "건조한 편", oiliness: 80, oilLabel: "많음", redness: 60, rednessLabel: "뚜렷함", smoothness: 40, skinType: "복합성", basis: "볼은 각질, T존은 번들거려요." });
+  assert.deepEqual(d.others, [{ name: "확장된 모공", level: "중간", note: "볼 모공이 커 보여요." }]);
+  assert.deepEqual(d.plan, [{ when: "오늘 밤", action: "약산성 클렌저로 30초 세안", why: "자극을 줄여요." }]);
+});
+
+test("skin scores are clamped and their words always match the number", () => {
+  const d = normalizeDiagnosis({ skin_condition: { hydration: 140, oiliness: -5, redness: "x", skin_type: "외계인" },
+    action_plan: [{ when: "언젠가", action: "보습" }, { when: "오늘 밤", action: "" }], other_conditions: [{ level: "심함" }] });
+  assert.equal(d.skin.hydration, 100);
+  assert.equal(d.skin.hydrationLabel, "촉촉함");
+  assert.equal(d.skin.oiliness, 0);
+  assert.equal(d.skin.oilLabel, "유분 적음");
+  assert.equal(d.skin.redness, 0);
+  assert.equal(d.skin.skinType, "복합성");
+  assert.deepEqual(d.plan, [{ when: "매일", action: "보습", why: "" }]);
+  assert.deepEqual(d.others, []);
 });
 
 test("out-of-range or unknown values fall back to conservative defaults", () => {
@@ -32,9 +50,11 @@ test("out-of-range or unknown values fall back to conservative defaults", () => 
 
 test("lesion spots keep only valid 0~1 positions and known types", () => {
   const d = normalizeDiagnosis({ image_usable: true, spots: [
-    { type: "농포", x: 0.4, y: 0.6 }, { type: "농포", x: 1.4, y: 0.2 }, { type: "모름", x: 0.1, y: 0.1 }, { type: "구진", x: "0.5", y: 0.5 }, null,
+    { type: "농포", x: 0.4, y: 0.6, r: 0.04 }, { type: "농포", x: 1.4, y: 0.2 }, { type: "모름", x: 0.1, y: 0.1 }, { type: "구진", x: "0.5", y: 0.5 }, null,
   ] });
-  assert.deepEqual(d.spots, [{ type: "농포", x: 0.4, y: 0.6 }]);
+  assert.deepEqual(d.spots, [{ type: "농포", x: 0.4, y: 0.6, r: 0.04 }]);
+  assert.equal(normalizeDiagnosis({ image_usable: true, spots: [{ type: "구진", x: 0.5, y: 0.5 }] }).spots[0].r, 0.03);
+  assert.equal(normalizeDiagnosis({ image_usable: true, spots: [{ type: "구진", x: 0.5, y: 0.5, r: 3 }] }).spots[0].r, 0.25);
   const many = normalizeDiagnosis({ image_usable: true, spots: Array.from({ length: 40 }, () => ({ type: "구진", x: 0.5, y: 0.5 })) });
   assert.equal(many.spots.length, 24);
   assert.deepEqual(normalizeDiagnosis({ image_usable: false, spots: [{ type: "농포", x: 0.4, y: 0.6 }] }).spots, []);

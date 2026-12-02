@@ -10,11 +10,18 @@ export type DiagnoseResult = { ok: true; diagnosis: Diagnosis } | { ok: false; e
 const PREVIEW = {
   image_usable: true, image_issue: "", acne_type: "염증성 여드름(구진 위주)", is_pustular: false, iga_grade: 1, confidence: "보통",
   lesions: [{ type: "구진", count: 1, location: "오른쪽 볼 가운데" }, { type: "색소침착·자국", count: 2, location: "볼 위쪽" }],
-  spots: [{ type: "구진", x: 0.52, y: 0.43 }, { type: "색소침착·자국", x: 0.22, y: 0.38 }, { type: "색소침착·자국", x: 0.66, y: 0.4 }],
+  spots: [{ type: "구진", x: 0.52, y: 0.43, r: 0.035 }, { type: "색소침착·자국", x: 0.22, y: 0.38, r: 0.02 }, { type: "색소침착·자국", x: 0.66, y: 0.4, r: 0.02 }],
   findings: "[화면 점검용] 볼 가운데 붉은 구진 하나와 옅은 자국 두 곳이 보여요.",
   note_reflection: "[화면 점검용] 생리 전이라는 점을 반영했어요.",
   doctor_comment: "[화면 점검용 문장입니다] 실제 배포에서는 이 자리에 AI 피부과 전문의 코멘트가 들어가요.",
-  care_tips: ["[점검] 할 일 1", "[점검] 할 일 2", "[점검] 할 일 3"], avoid: ["[점검] 피할 것 1", "[점검] 피할 것 2"],
+  skin_condition: { hydration: 38, oiliness: 62, redness: 30, smoothness: 55, skin_type: "복합성", basis: "[화면 점검용] 판단 근거 문장" },
+  other_conditions: [{ name: "[점검] 확장된 모공", level: "경미", note: "[점검] 설명" }, { name: "[점검] 색소침착", level: "중간", note: "[점검] 설명" }],
+  action_plan: [
+    { when: "오늘 밤", action: "[점검] 행동 1", why: "[점검] 이유" }, { when: "내일 아침", action: "[점검] 행동 2", why: "[점검] 이유" },
+    { when: "매일", action: "[점검] 행동 3", why: "[점검] 이유" }, { when: "이번 주", action: "[점검] 행동 4", why: "[점검] 이유" },
+    { when: "2주 후 점검", action: "[점검] 행동 5", why: "[점검] 이유" },
+  ],
+  avoid: ["[점검] 피할 것 1", "[점검] 피할 것 2"],
   referral: "홈케어로 지켜봐도 됨", referral_reason: "[화면 점검용]",
 };
 

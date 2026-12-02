@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { diagnoseSkin } from "@/lib/solvera/diagnose.functions";
 import { GRADES, NOTE_MAX, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
+import { bounds, outlineLesion, outlinePath } from "@/lib/solvera/lesionOutline";
 import { fitWithin, PHOTO_QUALITY } from "@/lib/solvera/photos";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
@@ -243,23 +244,176 @@ const REFERRAL_TONE: Record<Diagnosis["referral"], string> = {
   "빨리 피부과 진료 필요": "bg-rose/25 text-plum-deep",
 };
 
+interface Traced { type: LesionType; path: string; box: ReturnType<typeof bounds>; cx: number; cy: number }
+
+/** 사진 픽셀에서 각 병변의 붉은 영역 윤곽을 딴다. */
+function useOutlines(url: string, d: Diagnosis) {
+  const [state, setState] = useState<{ w: number; h: number; items: Traced[] } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx || !alive) return;
+      ctx.drawImage(img, 0, 0);
+      const pixels = ctx.getImageData(0, 0, w, h);
+      const items = d.spots.map(s => {
+        const o = outlineLesion(pixels, s.x * w, s.y * h, s.r * w);
+        return { type: s.type, path: outlinePath(o.points), box: bounds(o.points), cx: o.cx, cy: o.cy };
+      });
+      setState({ w, h, items });
+    };
+    img.src = url;
+    return () => { alive = false; };
+  }, [url, d]);
+  return state;
+}
+
 function MarkedPhoto({ url, d }: { url: string; d: Diagnosis }) {
   const types = [...new Set(d.spots.map(s => s.type))];
+  const traced = useOutlines(url, d);
   return (
     <section className="dx-rise" aria-label="병변 위치">
-      <div className="relative overflow-hidden rounded-2xl shadow-[0_24px_54px_-32px_rgba(44,26,83,0.6)]">
-        <img src={url} alt="병변 위치가 표시된 사진" className="block w-full" />
-        {d.spots.map((s, i) => (
-          <span key={i} className="dx-spot absolute block h-4 w-4 rounded-full border-2"
-            style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, transform: "translate(-50%,-50%)", color: SPOT_COLOR[s.type], borderColor: SPOT_COLOR[s.type], boxShadow: "0 0 0 1px rgba(0,0,0,.35)", animationDelay: `${0.15 * i}s` }}
-            title={s.type} />
-        ))}
+      <div className="relative overflow-hidden rounded-2xl bg-black shadow-[0_24px_54px_-32px_rgba(44,26,83,0.6)]">
+        <img src={url} alt="병변 윤곽이 표시된 사진" className="block w-full" />
+        {traced && <LesionOverlay {...traced} />}
+        <div className="absolute left-3 top-3 rounded-full bg-black/50 px-3 py-1 text-[10px] tracking-brand text-white uppercase backdrop-blur">
+          Lesion map · {d.spots.length}
+        </div>
       </div>
       {types.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-charcoal/75">
           {types.map(t => (
             <span key={t} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: SPOT_COLOR[t] }} />{t}</span>
           ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 글자 폭 어림(한글 1em, 숫자·공백·기호 0.6em). */
+function textWidth(text: string, fs: number) {
+  return [...text].reduce((s, ch) => s + (/[가-힣]/.test(ch) ? 1 : 0.6), 0) * fs;
+}
+
+/**
+ * 라벨은 사진 양쪽 가장자리에 세로로 줄 세운다. 사진 왼쪽 절반의 병변은 왼쪽 열, 오른쪽 절반은 오른쪽 열.
+ * 각 열에서 병변 높이 순으로 놓고 겹치면 아래로 밀며, 넘치면 위로 당긴다.
+ */
+function layoutLabels(items: Traced[], w: number, h: number, fs: number) {
+  const lh = fs * 1.55, gap = fs * 0.4, margin = fs * 0.5, top = fs * 2.4;
+  const rows = items.map((it, i) => {
+    const pad = Math.max(4, (it.box.maxX - it.box.minX) * 0.25);
+    const box = { minX: it.box.minX - pad, maxX: it.box.maxX + pad, minY: it.box.minY - pad, maxY: it.box.maxY + pad };
+    const lw = textWidth(`${String(i + 1).padStart(2, "0")} ${it.type}`, fs) + fs * 1.6;
+    const right = it.cx >= w / 2;
+    return { it, i, box, lw, right, lx: right ? w - margin - lw : margin, ly: 0 };
+  });
+  for (const side of [false, true]) {
+    const col = rows.filter(r => r.right === side).sort((a, b) => a.it.cy - b.it.cy);
+    let next = top;
+    for (const r of col) {
+      // 라벨이 자기 병변을 가리면(병변이 가장자리에 붙은 경우) 병변 위쪽으로 올린다.
+      const covers = r.lx < r.box.maxX && r.lx + r.lw > r.box.minX;
+      const want = covers ? r.box.minY - lh - gap : r.it.cy - lh / 2;
+      r.ly = Math.max(next, want);
+      next = r.ly + lh + gap;
+    }
+    const overflow = next - gap - (h - margin);
+    if (overflow > 0) for (const r of col) r.ly = Math.max(top, r.ly - overflow);
+  }
+  return rows;
+}
+
+/** 윤곽선이 하나씩 그려지고, 모서리 괄호와 번호 라벨이 붙는 분석 오버레이. */
+function LesionOverlay({ w, h, items }: { w: number; h: number; items: Traced[] }) {
+  const fs = w * 0.03;
+  const stroke = Math.max(1.5, w * 0.0035);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+      <defs>
+        <filter id="dx-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation={stroke * 1.4} result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      {layoutLabels(items, w, h, fs).map(({ it, i, box: { minX, maxX, minY, maxY }, lx, ly, lw, right }) => {
+        const c = SPOT_COLOR[it.type];
+        const delay = 0.35 + i * 0.28;
+        const arm = Math.min(maxX - minX, maxY - minY) * 0.28;
+        const ax = right ? maxX : minX;
+        const lh = fs * 1.55;
+        return (
+          <g key={i}>
+            <path d={it.path} fill={c} fillOpacity={0.16} stroke={c} strokeWidth={stroke} strokeLinejoin="round" filter="url(#dx-glow)"
+              pathLength={1} className="dx-trace" style={{ animationDelay: `${delay}s` }} />
+            <path d={`M${minX} ${minY + arm}V${minY}H${minX + arm} M${maxX - arm} ${minY}H${maxX}V${minY + arm} M${maxX} ${maxY - arm}V${maxY}H${maxX - arm} M${minX + arm} ${maxY}H${minX}V${maxY - arm}`}
+              fill="none" stroke="white" strokeOpacity={0.85} strokeWidth={stroke * 0.7} className="dx-fade" style={{ animationDelay: `${delay + 0.5}s` }} />
+            <g className="dx-fade" style={{ animationDelay: `${delay + 0.7}s` }}>
+              <path d={ly + lh <= minY
+                  ? `M${(minX + maxX) / 2} ${minY}L${Math.min(lx + lw - fs, Math.max(lx + fs, (minX + maxX) / 2))} ${ly + lh}`
+                  : `M${ax} ${(minY + maxY) / 2}L${right ? lx : lx + lw} ${ly + lh / 2}`}
+                stroke="white" strokeOpacity={0.8} strokeWidth={stroke * 0.6} />
+              <rect x={lx} y={ly} width={lw} height={lh} rx={fs * 0.35} fill="rgba(20,12,40,0.74)" />
+              <circle cx={lx + fs * 0.62} cy={ly + lh / 2} r={fs * 0.28} fill={c} />
+              <text x={lx + fs * 1.1} y={ly + lh / 2} dominantBaseline="central" fontSize={fs} fill="white" fontWeight={600} fontFamily="Pretendard Variable, sans-serif">
+                {`${String(i + 1).padStart(2, "0")} ${it.type}`}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function Meter({ label, value, word, from, to }: { label: string; value: number; word: string; from: string; to: string }) {
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-[12px]">
+        <span className="font-semibold text-ink">{label}</span>
+        <span className="text-charcoal/75"><span className="tnum text-[15px] font-semibold text-plum">{value}</span> · {word}</span>
+      </div>
+      <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-white/60">
+        <div className="dx-bar absolute inset-y-0 left-0 rounded-full" style={{ width: `${value}%`, background: `linear-gradient(90deg, ${from}, ${to})` }} />
+      </div>
+    </div>
+  );
+}
+
+const LEVEL_TONE: Record<string, string> = { 경미: "bg-moss/20 text-forest", 중간: "bg-lilac/30 text-plum", 심함: "bg-rose/30 text-plum-deep" };
+
+function SkinConditionCard({ d }: { d: Diagnosis }) {
+  const s = d.skin;
+  return (
+    <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".25s" }} aria-label="피부 컨디션">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] tracking-brand text-muted-foreground uppercase">피부 컨디션 · 사진 추정</div>
+        <span className="rounded-full bg-plum px-2.5 py-0.5 text-[11px] font-semibold text-white">{s.skinType} 피부</span>
+      </div>
+      <div className="mt-3 space-y-3">
+        <Meter label="표면 수분" value={s.hydration} word={s.hydrationLabel} from="#B9E6F2" to="#4FB3D9" />
+        <Meter label="유분" value={s.oiliness} word={s.oilLabel} from="#F7E3A1" to="#E2A93B" />
+        <Meter label="홍조·붉은 기" value={s.redness} word={s.rednessLabel} from="#FBD3DC" to="#E5577A" />
+        <Meter label="피부결" value={s.smoothness} word={s.smoothness >= 70 ? "매끈함" : s.smoothness >= 45 ? "보통" : "거칠어요"} from="#E4DDF5" to="#8B6CC9" />
+      </div>
+      {s.basis && <p className="mt-3 text-[11px] leading-[1.5] text-charcoal/65">판단 근거 · {s.basis}</p>}
+      {d.others.length > 0 && (
+        <div className="mt-4">
+          <div className="text-[11px] tracking-brand text-muted-foreground uppercase">함께 보이는 피부 문제</div>
+          <ul className="mt-2 space-y-2">
+            {d.others.map((o, i) => (
+              <li key={i} className="flex items-start gap-2 text-[12px] leading-[1.5]">
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${LEVEL_TONE[o.level]}`}>{o.level}</span>
+                <span><span className="font-semibold text-ink">{o.name}</span>{o.note && <span className="text-charcoal/70"> · {o.note}</span>}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </section>
@@ -320,6 +474,8 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
         </section>
       )}
 
+      <SkinConditionCard d={d} />
+
       <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".3s" }} aria-label="AI 피부과 전문의 코멘트">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-plum to-plum-deep text-[12px] font-bold text-white">AI</div>
@@ -332,12 +488,24 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
         {d.noteReflection && <p className="mt-2 text-[11px] leading-[1.5] text-charcoal/60">느낀 점 반영 · {d.noteReflection}</p>}
       </section>
 
-      {(d.careTips.length > 0 || d.avoid.length > 0) && (
-        <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".4s" }} aria-label="관리 방법">
-          {d.careTips.length > 0 && <>
-            <div className="text-[11px] tracking-brand text-muted-foreground uppercase">오늘부터 이렇게</div>
-            <ul className="mt-2 space-y-1.5 text-[13px] leading-[1.5] text-ink">{d.careTips.map((t, i) => <li key={i} className="flex gap-2"><span className="text-forest">✓</span>{t}</li>)}</ul>
-          </>}
+      {(d.plan.length > 0 || d.avoid.length > 0) && (
+        <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".4s" }} aria-label="처방 행동 계획">
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] tracking-brand text-muted-foreground uppercase">전문의 처방 · 이렇게 하세요</div>
+            <span className="rounded-full bg-plum/10 px-2 py-0.5 text-[10px] text-plum">{d.acneType.split("(")[0]} · {d.gradeLabel}</span>
+          </div>
+          {d.plan.length > 0 && (
+            <ol className="relative mt-3 space-y-3 border-l border-plum/25 pl-4">
+              {d.plan.map((a, i) => (
+                <li key={i} className="relative">
+                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-plum" aria-hidden />
+                  <div className="text-[10px] font-bold tracking-[0.08em] text-plum">{a.when}</div>
+                  <div className="mt-0.5 text-[13px] font-semibold leading-[1.5] text-ink">{a.action}</div>
+                  {a.why && <div className="mt-0.5 text-[11px] leading-[1.5] text-charcoal/65">{a.why}</div>}
+                </li>
+              ))}
+            </ol>
+          )}
           {d.avoid.length > 0 && <>
             <div className="mt-4 text-[11px] tracking-brand text-muted-foreground uppercase">피해주세요</div>
             <ul className="mt-2 space-y-1.5 text-[13px] leading-[1.5] text-ink">{d.avoid.map((t, i) => <li key={i} className="flex gap-2"><span className="text-plum-deep">✕</span>{t}</li>)}</ul>
