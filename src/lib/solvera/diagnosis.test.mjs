@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { DIAGNOSIS_SCHEMA, IMAGE_B64_MAX, gradeInfo, normalizeDiagnosis, userPrompt, validateDiagnoseInput } from "./diagnosis.ts";
+
+const IMG = "A".repeat(200);
+
+test("a well-formed model answer is kept as is", () => {
+  const d = normalizeDiagnosis({
+    image_usable: true, image_issue: "", acne_type: "화농성 여드름", is_pustular: true, iga_grade: 3,
+    confidence: "보통", lesions: [{ type: "농포", count: 6, location: "오른쪽 볼" }],
+    findings: "볼에 농포가 보여요.", note_reflection: "통증을 반영했어요.", doctor_comment: "짜지 마세요.",
+    care_tips: ["순한 세안"], avoid: ["손으로 만지기"], referral: "피부과 진료 권장", referral_reason: "농포가 많아요.",
+  });
+  assert.equal(d.usable, true);
+  assert.equal(d.acneType, "화농성 여드름");
+  assert.equal(d.grade, 3);
+  assert.equal(d.gradeLabel, "중등도");
+  assert.deepEqual(d.lesions, [{ type: "농포", count: 6, location: "오른쪽 볼" }]);
+  assert.equal(d.referral, "피부과 진료 권장");
+});
+
+test("out-of-range or unknown values fall back to conservative defaults", () => {
+  const d = normalizeDiagnosis({ iga_grade: 9, acne_type: "무좀", confidence: "확실", referral: "괜찮음",
+    lesions: [{ type: "모름", count: 3 }, { type: "구진", count: -4, location: 7 }] });
+  assert.equal(d.usable, false);
+  assert.equal(d.grade, 4);
+  assert.equal(d.acneType, "여드름으로 보기 어려움");
+  assert.equal(d.confidence, "낮음");
+  assert.equal(d.referral, "피부과 진료 권장");
+  assert.deepEqual(d.lesions, [{ type: "구진", count: 0, location: "" }]);
+});
+
+test("lesion spots keep only valid 0~1 positions and known types", () => {
+  const d = normalizeDiagnosis({ image_usable: true, spots: [
+    { type: "농포", x: 0.4, y: 0.6 }, { type: "농포", x: 1.4, y: 0.2 }, { type: "모름", x: 0.1, y: 0.1 }, { type: "구진", x: "0.5", y: 0.5 }, null,
+  ] });
+  assert.deepEqual(d.spots, [{ type: "농포", x: 0.4, y: 0.6 }]);
+  const many = normalizeDiagnosis({ image_usable: true, spots: Array.from({ length: 40 }, () => ({ type: "구진", x: 0.5, y: 0.5 })) });
+  assert.equal(many.spots.length, 24);
+  assert.deepEqual(normalizeDiagnosis({ image_usable: false, spots: [{ type: "농포", x: 0.4, y: 0.6 }] }).spots, []);
+});
+
+test("pus-filled lesions mark the result as pustular even if the flag is missing", () => {
+  const d = normalizeDiagnosis({ image_usable: true, lesions: [{ type: "농포", count: 2, location: "턱" }] });
+  assert.equal(d.pustular, true);
+});
+
+test("garbage input never throws", () => {
+  for (const raw of [null, undefined, 3, "x", []]) assert.equal(normalizeDiagnosis(raw).grade, 0);
+});
+
+test("grade info clamps and rounds", () => {
+  assert.equal(gradeInfo(-1).grade, 0);
+  assert.equal(gradeInfo(2.4).label, "경증");
+  assert.equal(gradeInfo(7).label, "중증");
+});
+
+test("requests need consent, a photo and a sane size", () => {
+  assert.throws(() => validateDiagnoseInput({ image: IMG }), /동의/);
+  assert.throws(() => validateDiagnoseInput({ consent: true }), /사진이 없어요/);
+  assert.throws(() => validateDiagnoseInput({ consent: true, image: "A".repeat(IMAGE_B64_MAX + 1) }), /너무 커요/);
+  assert.throws(() => validateDiagnoseInput({ consent: true, image: IMG + "<script>" }), /형식/);
+  const ok = validateDiagnoseInput({ consent: true, image: IMG, mediaType: "image/gif", note: "  아파요 ".repeat(200) });
+  assert.equal(ok.mediaType, "image/jpeg");
+  assert.ok(ok.note.length <= 600);
+});
+
+test("the prompt quotes the user's note or says there is none", () => {
+  assert.match(userPrompt("볼이 욱신거려요"), /볼이 욱신거려요/);
+  assert.match(userPrompt(""), /사진만/);
+});
+
+test("every schema property is required (structured outputs needs it)", () => {
+  assert.deepEqual([...DIAGNOSIS_SCHEMA.required].sort(), Object.keys(DIAGNOSIS_SCHEMA.properties).sort());
+});

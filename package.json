@@ -14,6 +14,7 @@
     "simulate": "node scripts/simulate-report.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "@cloudflare/vite-plugin": "^1.25.5",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
