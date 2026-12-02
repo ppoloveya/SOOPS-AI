@@ -12,6 +12,7 @@ import { TodayCard } from "./TodayCard";
 import { CycleCard } from "./CycleCard";
 import { PhotoDiaryCard } from "./PhotoDiaryCard";
 import { AskCard } from "./AskCard";
+import { LesionPreview } from "./SkinDiagnosis";
 import { startExperiment } from "@/lib/solvera/experiment";
 import { SkinTipScene } from "./SkinTipScene";
 import { SleepDial } from "./SleepDial";
@@ -266,32 +267,44 @@ function GrowthMeter({ session }: { session: RecoverySession }) {
    LANDING
 ============================================================================= */
 function Landing({ hasSession, onStart, onResume, onDemo, onQuick }: { hasSession: boolean; onStart: () => void; onResume: () => void; onDemo: () => void; onQuick: () => void }) {
+  // 첫 화면은 AI 피부 진단이 중심이다. 기록 메뉴는 "피부 기록하기"를 눌러야 펼쳐진다(진단 결과에서 ?record=1 로 오면 펼친 채로).
+  const [records, setRecords] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("record") === "1") setRecords(true);
+  }, []);
   return (
     <Screen>
       <div className="flex flex-col items-center text-center pt-7">
-        <div className="glass-pill px-4 py-2 text-[10px] tracking-brand text-plum/60 uppercase">RECOVERY RECORD · N°001</div>
+        <div className="glass-pill px-4 py-2 text-[10px] tracking-brand text-plum/60 uppercase">AI SKIN CLINIC</div>
         <div className="mt-3 font-serif tracking-[0.3em] text-[22px] font-bold text-plum">SOOPSAI</div>
-        <h1 className="mt-8 font-serif text-[28px] leading-[1.3] text-plum drop-shadow-[0_1px_0_rgba(255,255,255,0.5)]">
-          내 피부가 왜 이런지<br/>몰라서 답답했다면
+        <h1 className="mt-6 font-serif text-[27px] leading-[1.3] text-plum drop-shadow-[0_1px_0_rgba(255,255,255,0.5)]">
+          사진 한 장으로<br/>내 피부를 진단해요
         </h1>
-        <p className="mt-3 text-[13px] leading-[1.6] text-charcoal/70">매일 한 번만 눌러도, 내 패턴이 보이기 시작해요.</p>
+        <p className="mt-3 text-[13px] leading-[1.6] text-charcoal/70">AI 피부과 전문의가 여드름 유형·단계와<br/>수분·유분을 보고 오늘 할 일을 알려드려요.</p>
 
-        <div className="mt-9 rounded-full bg-white/10 p-2 shadow-[0_24px_54px_-32px_rgba(44,26,83,0.42)]">
-          <BloomFlower day={7} size={220} />
+        <div className="mt-6 w-full">
+          <LesionPreview />
         </div>
 
         <div className="w-full mt-6 space-y-3">
-          <PrimaryButton onClick={onQuick}>10초만 해볼게요</PrimaryButton>
-          <PrimaryButton onClick={onStart} variant="outline">7일 기록 시작하기</PrimaryButton>
           <Link to="/diagnosis"
-            className="glass-lucky relative flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-5 text-[13px] font-bold tracking-[0.08em] transition-all duration-200 hover:bg-white/45 active:scale-[0.98]">
+            className="glass-lucky flex min-h-[56px] w-full items-center justify-center rounded-full px-5 text-[14px] font-bold tracking-[0.08em] transition-all duration-200 hover:bg-white/45 active:scale-[0.98]">
             AI 피부 진단 받기
-            <span className="rounded-full bg-plum px-1.5 py-0.5 text-[9px] font-bold tracking-[0.06em] text-white">NEW</span>
           </Link>
-          {hasSession && <PrimaryButton onClick={onResume} variant="outline">이어서 기록하기</PrimaryButton>}
-          <PrimaryButton onClick={onDemo} variant="ghost">데모 리포트 보기</PrimaryButton>
+          {!records ? (
+            <PrimaryButton onClick={() => setRecords(true)} variant="ghost">피부 기록하기</PrimaryButton>
+          ) : (
+            <div className="glass-surface rounded-2xl p-3 text-left" aria-label="피부 기록">
+              <div className="px-2 pb-1 text-[10px] tracking-brand text-muted-foreground uppercase">피부 기록 · 7일 동안 변화 보기</div>
+              <div className="space-y-2">
+                {hasSession && <PrimaryButton onClick={onResume} variant="outline">이어서 기록하기</PrimaryButton>}
+                <PrimaryButton onClick={onQuick} variant="outline">10초만 해볼게요</PrimaryButton>
+                <PrimaryButton onClick={onStart} variant="outline">7일 기록 시작하기</PrimaryButton>
+                <PrimaryButton onClick={onDemo} variant="ghost">데모 리포트 보기</PrimaryButton>
+              </div>
+            </div>
+          )}
         </div>
-
       </div>
     </Screen>
   );

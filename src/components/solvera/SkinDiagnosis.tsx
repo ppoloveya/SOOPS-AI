@@ -223,6 +223,10 @@ export function SkinDiagnosis() {
             className="glass-lucky mt-6 min-h-[52px] w-full rounded-full px-5 text-[13px] font-bold tracking-[0.08em] active:scale-[0.98]">
             다른 사진으로 다시 진단하기
           </button>
+          <a href="/?record=1"
+            className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full border border-white/80 bg-white/40 px-5 text-[13px] font-semibold text-plum active:scale-[0.98]">
+            7일 동안 변화 기록하기
+          </a>
         </div>
       )}
 
@@ -290,7 +294,7 @@ function useOutlines(url: string, d: Diagnosis) {
   return state;
 }
 
-function MarkedPhoto({ url, d }: { url: string; d: Diagnosis }) {
+function MarkedPhoto({ url, d, legend = true }: { url: string; d: Diagnosis; legend?: boolean }) {
   const types = [...new Set(d.spots.map(s => s.type))];
   const traced = useOutlines(url, d);
   return (
@@ -302,7 +306,7 @@ function MarkedPhoto({ url, d }: { url: string; d: Diagnosis }) {
           Lesion map · {d.spots.length}
         </div>
       </div>
-      {types.length > 0 && (
+      {legend && types.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-1 text-[11px] text-charcoal/75">
           {types.map(t => (
             <span key={t} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: SPOT_COLOR[t] }} />{t}</span>
@@ -534,6 +538,21 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
         <div className="text-[14px] font-semibold">{d.referral}</div>
         {d.referralReason && <p className="mt-1 text-[12px] leading-[1.5] opacity-85">{d.referralReason}</p>}
       </section>
+    </div>
+  );
+}
+
+const PREVIEW_CASE = DEMO_CASES[0];
+const PREVIEW_RESULT = normalizeDiagnosis(PREVIEW_CASE.raw);
+
+/** 첫 화면 미리보기: 예시 사진 위에 병변 윤곽이 그려지는 모습. */
+export function LesionPreview() {
+  return (
+    <div className="relative">
+      <MarkedPhoto url={PREVIEW_CASE.photo} d={PREVIEW_RESULT} legend={false} />
+      <div className="absolute bottom-3 left-3 rounded-full bg-black/50 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur">
+        {PREVIEW_RESULT.acneType} · IGA {PREVIEW_RESULT.grade}단계 · 수분 {PREVIEW_RESULT.skin.hydration}
+      </div>
     </div>
   );
 }
