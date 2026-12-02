@@ -12,7 +12,7 @@ import { TodayCard } from "./TodayCard";
 import { CycleCard } from "./CycleCard";
 import { PhotoDiaryCard } from "./PhotoDiaryCard";
 import { AskCard } from "./AskCard";
-import { LesionPreview } from "./SkinDiagnosis";
+import { SoopsSays } from "./SoopsCharacter";
 import { startExperiment } from "@/lib/solvera/experiment";
 import { SkinTipScene } from "./SkinTipScene";
 import { SleepDial } from "./SleepDial";
@@ -275,18 +275,18 @@ function Landing({ hasSession, onStart, onResume, onDemo, onQuick }: { hasSessio
   return (
     <Screen>
       <div className="flex flex-col items-center text-center pt-7">
-        <div className="glass-pill px-4 py-2 text-[10px] tracking-brand text-plum/60 uppercase">AI SKIN CLINIC</div>
-        <div className="mt-3 font-serif tracking-[0.3em] text-[22px] font-bold text-plum">SOOPSAI</div>
-        <h1 className="mt-6 font-serif text-[27px] leading-[1.3] text-plum drop-shadow-[0_1px_0_rgba(255,255,255,0.5)]">
-          사진 한 장으로<br/>내 피부를 진단해요
+        <h1 className="mt-4 font-serif text-[27px] leading-[1.3] text-plum drop-shadow-[0_1px_0_rgba(255,255,255,0.5)]">
+          나를 가장 잘 아는<br/>피부비서 AI
         </h1>
-        <p className="mt-3 text-[13px] leading-[1.6] text-charcoal/70">AI 피부과 전문의가 여드름 유형·단계와<br/>수분·유분을 보고 오늘 할 일을 알려드려요.</p>
+        <div className="mt-3 font-serif tracking-[0.3em] text-[22px] font-bold text-plum">SOOPS-AI</div>
+        <p className="mt-3 text-[13px] leading-[1.6] text-charcoal/70">사진 한 장이면 여드름 유형·단계부터<br/>수분·유분까지 보고 오늘 할 일을 알려드려요.</p>
 
-        <div className="mt-6 w-full">
-          <LesionPreview />
+        <div className="mt-7 rounded-full bg-white/10 p-2 shadow-[0_24px_54px_-32px_rgba(44,26,83,0.42)]">
+          <BloomFlower day={7} size={200} />
         </div>
 
         <div className="w-full mt-6 space-y-3">
+          <SoopsSays size={68}>안녕하세요, 저는 SOOPS-AI예요. 고민 부위 사진을 보여주시면 바로 봐드릴게요!</SoopsSays>
           <Link to="/diagnosis"
             className="glass-lucky flex min-h-[56px] w-full items-center justify-center rounded-full px-5 text-[14px] font-bold tracking-[0.08em] transition-all duration-200 hover:bg-white/45 active:scale-[0.98]">
             AI 피부 진단 받기

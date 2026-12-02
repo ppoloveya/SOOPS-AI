@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { SoopsCharacter, SoopsSays } from "./SoopsCharacter";
 import { diagnoseSkin } from "@/lib/solvera/diagnose.functions";
 import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
 import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
@@ -144,10 +145,12 @@ export function SkinDiagnosis() {
     <div ref={top} className="min-h-full px-5 pb-12 pt-14 text-left md:pt-16">
       <Link to="/" className="mb-4 inline-block text-[12px] text-charcoal/65 underline-offset-2 hover:underline">← SOOPSAI 처음으로</Link>
       <div className="text-center">
-        <div className="mx-auto w-fit border border-white/80 px-4 py-1.5 text-[10px] tracking-brand text-charcoal/70 uppercase">AI Skin Clinic</div>
-        <h1 className="mt-4 text-[24px] font-semibold leading-[1.35] text-ink">AI 피부과 전문의가<br />사진을 봐드려요</h1>
-        <p className="mt-2 text-[12px] leading-[1.6] text-charcoal/70">사진과 지금 느끼는 점을 알려주시면<br />여드름 유형과 단계를 판단하고 코멘트를 드려요.</p>
+        <div className="mx-auto w-fit border border-white/80 px-4 py-1.5 text-[10px] tracking-brand text-charcoal/70 uppercase">SOOPS-AI · 피부비서</div>
+        <h1 className="mt-4 text-[24px] font-semibold leading-[1.35] text-ink">AI 피부 진단</h1>
       </div>
+      {!result && !loading && (
+        <SoopsSays className="mt-4">사진이랑 지금 느끼는 점을 알려주세요. 여드름 유형과 단계, 수분·유분까지 보고 오늘 할 일을 알려드릴게요.</SoopsSays>
+      )}
 
       {loading && photo ? (
         <ScanningView url={photo.url} step={step} fast={!!demo} />
@@ -230,7 +233,7 @@ export function SkinDiagnosis() {
         </div>
       )}
 
-      <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPSAI AI Skin Clinic · 사진은 저장하지 않아요</p>
+      <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPS-AI 피부비서 · 사진은 저장하지 않아요</p>
     </div>
   );
 }
@@ -254,7 +257,7 @@ function ScanningView({ url, step, fast }: { url: string; step: number; fast: bo
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-center text-[11px] text-charcoal/60">AI 피부과 전문의가 사진을 보고 있어요{fast ? "" : " · 보통 20~40초"}</p>
+      <SoopsSays mood="think" className="mt-4">사진을 꼼꼼히 들여다보고 있어요{fast ? "…" : ". 보통 20~40초 걸려요."}</SoopsSays>
     </section>
   );
 }
@@ -499,10 +502,10 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
 
       <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".3s" }} aria-label="AI 피부과 전문의 코멘트">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-plum to-plum-deep text-[12px] font-bold text-white">AI</div>
+          <SoopsCharacter size={48} mood="happy" className="shrink-0" />
           <div>
-            <div className="text-[13px] font-semibold text-ink">AI 피부과 전문의</div>
-            <div className="text-[10px] text-muted-foreground">SOOPSAI Skin Clinic</div>
+            <div className="text-[13px] font-semibold text-ink">SOOPS-AI 피부비서</div>
+            <div className="text-[10px] text-muted-foreground">피부과 전문의 관점으로 봤어요</div>
           </div>
         </div>
         <p className="mt-3 whitespace-pre-line rounded-2xl rounded-tl-sm bg-white/55 p-3.5 text-[14px] leading-[1.7] text-ink">{d.doctorComment}</p>
@@ -542,17 +545,3 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
   );
 }
 
-const PREVIEW_CASE = DEMO_CASES[0];
-const PREVIEW_RESULT = normalizeDiagnosis(PREVIEW_CASE.raw);
-
-/** 첫 화면 미리보기: 예시 사진 위에 병변 윤곽이 그려지는 모습. */
-export function LesionPreview() {
-  return (
-    <div className="relative">
-      <MarkedPhoto url={PREVIEW_CASE.photo} d={PREVIEW_RESULT} legend={false} />
-      <div className="absolute bottom-3 left-3 rounded-full bg-black/50 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur">
-        {PREVIEW_RESULT.acneType} · IGA {PREVIEW_RESULT.grade}단계 · 수분 {PREVIEW_RESULT.skin.hydration}
-      </div>
-    </div>
-  );
-}
