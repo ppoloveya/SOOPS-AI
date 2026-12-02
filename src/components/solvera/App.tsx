@@ -292,9 +292,6 @@ function Landing({ hasSession, onStart, onResume, onDemo, onQuick }: { hasSessio
           <PrimaryButton onClick={onDemo} variant="ghost">데모 리포트 보기</PrimaryButton>
         </div>
 
-        <p className="mt-8 text-[11px] leading-[1.5] text-muted-foreground max-w-[280px]">
-          본 서비스는 의료적 진단·치료 목적이 아닌<br/>사용자 셀프 기록 리포트입니다.
-        </p>
       </div>
     </Screen>
   );
