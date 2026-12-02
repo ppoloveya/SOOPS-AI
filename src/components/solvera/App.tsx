@@ -286,7 +286,7 @@ function Landing({ hasSession, onStart, onResume, onDemo, onQuick }: { hasSessio
         </div>
 
         <div className="w-full mt-6 space-y-3">
-          <SoopsSays size={68}>안녕하세요, 저는 SOOPS-AI예요. 고민 부위 사진을 보여주시면 바로 봐드릴게요!</SoopsSays>
+          <SoopsSays size={76}>안녕하세요, 저는 SOOPS-AI예요. 고민 부위 사진을 보여주시면 바로 봐드릴게요!</SoopsSays>
           <Link to="/diagnosis"
             className="glass-lucky flex min-h-[56px] w-full items-center justify-center rounded-full px-5 text-[14px] font-bold tracking-[0.08em] transition-all duration-200 hover:bg-white/45 active:scale-[0.98]">
             AI 피부 진단 받기
