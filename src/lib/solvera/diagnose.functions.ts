@@ -60,7 +60,7 @@ export const diagnoseSkin = createServerFn({ method: "POST" })
 
     const demoCode = process.env.DIAGNOSIS_DEMO_CODE;
     if (demoCode && input.code !== demoCode) return { ok: false, error: "시연 코드가 맞지 않아요." };
-    if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "AI 분석 키(ANTHROPIC_API_KEY)가 서버에 설정되지 않았어요." };
+    if (!process.env.ANTHROPIC_API_KEY) return { ok: false, error: "지금은 시연 모드예요. 위의 예시 사진으로 분석해 볼 수 있어요." };
     if (!takeSlot()) return { ok: false, error: "잠시 요청이 많아요. 조금 뒤에 다시 시도해 주세요." };
 
     const { default: Anthropic } = await import("@anthropic-ai/sdk");

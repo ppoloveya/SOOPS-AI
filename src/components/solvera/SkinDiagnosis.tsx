@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { diagnoseSkin } from "@/lib/solvera/diagnose.functions";
-import { GRADES, NOTE_MAX, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
+import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
+import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
 import { bounds, outlineLesion, outlinePath } from "@/lib/solvera/lesionOutline";
 import { fitWithin, PHOTO_QUALITY } from "@/lib/solvera/photos";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
-/** 시연용 예시 사진(팀 사진). 새 사진으로 바꾸려면 같은 이름으로 파일만 교체하면 된다. */
-const SAMPLE_PHOTO = "/demo/sample-skin.jpg";
-const SAMPLE_NOTE = "오른쪽 볼에 이틀 전부터 올라왔어요. 누르면 살짝 아프고, 생리 전이에요.";
 const STEPS = ["사진 밝기와 초점 확인", "피부결·모공 살펴보기", "병변 찾기", "여드름 유형 분류", "IGA 단계 판정", "전문의 코멘트 작성"];
 const STEP_MS = 4500;
+/** 예시 사진은 미리 분석해 둔 결과를 쓰므로, 분석 과정이 보이도록 이만큼 기다렸다 보여준다. */
+const DEMO_STEP_MS = 1500;
 
 const SPOT_COLOR: Record<LesionType, string> = {
   농포: "#F5C542",
@@ -48,6 +48,7 @@ export function SkinDiagnosis() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Diagnosis | null>(null);
+  const [demo, setDemo] = useState<DemoCase | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -60,9 +61,9 @@ export function SkinDiagnosis() {
   useEffect(() => {
     if (phase !== "loading") return;
     setStep(0);
-    const t = setInterval(() => setStep(s => Math.min(STEPS.length - 1, s + 1)), STEP_MS);
+    const t = setInterval(() => setStep(s => Math.min(STEPS.length - 1, s + 1)), demo ? DEMO_STEP_MS : STEP_MS);
     return () => clearInterval(t);
-  }, [phase]);
+  }, [phase, demo]);
 
   useEffect(() => {
     if (phase === "done") resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -80,16 +81,17 @@ export function SkinDiagnosis() {
   };
 
   const onPick = async (file: File | undefined) => {
-    if (file) await applyPhoto(file);
+    if (file) { setDemo(null); await applyPhoto(file); }
     if (input.current) input.current.value = "";
   };
 
-  const loadSample = async () => {
+  const loadSample = async (c: DemoCase) => {
     try {
-      const res = await fetch(SAMPLE_PHOTO);
+      const res = await fetch(c.photo);
       if (!res.ok) throw new Error();
       await applyPhoto(await res.blob());
-      setNote(n => n || SAMPLE_NOTE);
+      setDemo(c);
+      setNote(c.note);
     } catch {
       setError("예시 사진을 불러오지 못했어요.");
     }
@@ -103,6 +105,12 @@ export function SkinDiagnosis() {
     setError("");
     setResult(null);
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (demo) {
+      await new Promise(r => setTimeout(r, DEMO_STEP_MS * STEPS.length + 600));
+      setResult(normalizeDiagnosis(demo.raw));
+      setPhase("done");
+      return;
+    }
     try {
       const res = await diagnoseSkin({ data: { image: photo.data, mediaType: "image/jpeg", note, consent: true, code: code || undefined } });
       if (res.ok) {
@@ -121,6 +129,7 @@ export function SkinDiagnosis() {
 
   const reset = () => {
     setPhoto(null);
+    setDemo(null);
     setNote("");
     setResult(null);
     setError("");
@@ -139,7 +148,7 @@ export function SkinDiagnosis() {
       </div>
 
       {loading && photo ? (
-        <ScanningView url={photo.url} step={step} />
+        <ScanningView url={photo.url} step={step} fast={!!demo} />
       ) : result ? null : (
         <>
           <section className="glass-surface mt-6 rounded-2xl p-4" aria-label="사진">
@@ -158,9 +167,15 @@ export function SkinDiagnosis() {
                   <span className="text-[28px] leading-none">＋</span>
                   <span className="mt-2 text-[13px] font-semibold">사진 찍기 · 앨범에서 고르기</span>
                 </button>
-                <button type="button" onClick={loadSample} className="mt-2 w-full rounded-full border border-white/80 bg-white/40 py-2.5 text-[12px] font-semibold text-plum">
-                  예시 사진으로 해보기
-                </button>
+                <div className="mt-3 text-[11px] text-charcoal/65">또는 예시 사진으로 해보기</div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {DEMO_CASES.map(c => (
+                    <button key={c.id} type="button" onClick={() => loadSample(c)} className="overflow-hidden rounded-xl border border-white/80 bg-white/40 text-left">
+                      <img src={c.photo} alt="" className="h-20 w-full object-cover" />
+                      <span className="block px-2.5 py-1.5 text-[11px] font-semibold text-plum">{c.title}</span>
+                    </button>
+                  ))}
+                </div>
               </>
             )}
             <p className="mt-2 text-[11px] leading-[1.5] text-charcoal/65">고민 부위가 화면 가운데 오도록, 밝은 자연광에서 화장 없이 찍어주세요.</p>
@@ -214,7 +229,7 @@ export function SkinDiagnosis() {
   );
 }
 
-function ScanningView({ url, step }: { url: string; step: number }) {
+function ScanningView({ url, step, fast }: { url: string; step: number; fast: boolean }) {
   return (
     <section className="mt-6" aria-label="분석 중" role="status" aria-live="polite">
       <div className="relative overflow-hidden rounded-2xl shadow-[0_24px_54px_-32px_rgba(44,26,83,0.6)]">
@@ -233,7 +248,7 @@ function ScanningView({ url, step }: { url: string; step: number }) {
           </li>
         ))}
       </ol>
-      <p className="mt-2 text-center text-[11px] text-charcoal/60">AI 피부과 전문의가 사진을 보고 있어요 · 보통 20~40초</p>
+      <p className="mt-2 text-center text-[11px] text-charcoal/60">AI 피부과 전문의가 사진을 보고 있어요{fast ? "" : " · 보통 20~40초"}</p>
     </section>
   );
 }

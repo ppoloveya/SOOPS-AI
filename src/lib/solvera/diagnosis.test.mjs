@@ -93,3 +93,19 @@ test("the prompt quotes the user's note or says there is none", () => {
 test("every schema property is required (structured outputs needs it)", () => {
   assert.deepEqual([...DIAGNOSIS_SCHEMA.required].sort(), Object.keys(DIAGNOSIS_SCHEMA.properties).sort());
 });
+
+test("every demo case survives normalization intact (no field falls back)", async () => {
+  const { DEMO_CASES } = await import("./demoCases.ts");
+  for (const c of DEMO_CASES) {
+    const d = normalizeDiagnosis(c.raw);
+    assert.equal(d.usable, true, c.id);
+    assert.equal(d.acneType, c.raw.acne_type, c.id);
+    assert.equal(d.grade, c.raw.iga_grade, c.id);
+    assert.equal(d.spots.length, c.raw.spots.length, c.id);
+    assert.equal(d.plan.length, c.raw.action_plan.length, c.id);
+    assert.equal(d.others.length, c.raw.other_conditions.length, c.id);
+    assert.equal(d.skin.skinType, c.raw.skin_condition.skin_type, c.id);
+    assert.equal(d.referral, c.raw.referral, c.id);
+    assert.ok(c.note.length <= 600 && c.photo.startsWith("/demo/"), c.id);
+  }
+});
