@@ -6,6 +6,7 @@ import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
 import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
 import { bounds, outlineLesion, outlinePath } from "@/lib/solvera/lesionOutline";
 import { fitWithin, PHOTO_QUALITY } from "@/lib/solvera/photos";
+import { appendHistory, clearHistory, compare, daysBetween, loadHistory, toRecord, type DxRecord } from "@/lib/solvera/dxHistory";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
 const STEPS = ["사진 밝기와 초점 확인", "피부결·모공 살펴보기", "병변 찾기", "여드름 유형 분류", "IGA 단계 판정", "전문의 코멘트 작성"];
@@ -51,9 +52,14 @@ export function SkinDiagnosis() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Diagnosis | null>(null);
   const [demo, setDemo] = useState<DemoCase | null>(null);
+  const [history, setHistory] = useState<DxRecord[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const resultRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { setHistory(loadHistory()); }, []);
+
+  const remember = (d: Diagnosis, isDemo: boolean) => { if (d.usable) setHistory(appendHistory(toRecord(d, isDemo))); };
 
   useEffect(() => {
     const c = new URLSearchParams(window.location.search).get("code");
@@ -109,7 +115,9 @@ export function SkinDiagnosis() {
     top.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (demo) {
       await new Promise(r => setTimeout(r, DEMO_STEP_MS * STEPS.length + 600));
-      setResult(normalizeDiagnosis(demo.raw));
+      const d = normalizeDiagnosis(demo.raw);
+      setResult(d);
+      remember(d, true);
       setPhase("done");
       return;
     }
@@ -117,6 +125,7 @@ export function SkinDiagnosis() {
       const res = await diagnoseSkin({ data: { image: photo.data, mediaType: "image/jpeg", note, consent: true, code: code || undefined } });
       if (res.ok) {
         setResult(res.diagnosis);
+        remember(res.diagnosis, false);
         setPhase("done");
       } else {
         setError(res.error);
@@ -228,6 +237,7 @@ export function SkinDiagnosis() {
       {result && photo && (
         <div ref={resultRef} className="scroll-mt-4">
           <DiagnosisReport d={result} photoUrl={photo.url} />
+          <TrendCard history={history} onClear={() => { clearHistory(); setHistory([]); }} />
           <ShareButton d={result} />
           <button type="button" onClick={reset}
             className="glass-lucky mt-6 min-h-[52px] w-full rounded-full px-5 text-[13px] font-bold tracking-[0.08em] active:scale-[0.98]">
@@ -242,6 +252,58 @@ export function SkinDiagnosis() {
 
       <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPS-AI 피부비서 · 사진은 저장하지 않아요</p>
     </div>
+  );
+}
+
+function Spark({ values, color }: { values: number[]; color: string }) {
+  const max = Math.max(...values, 1), min = Math.min(...values, 0);
+  const span = max - min || 1;
+  const pts = values.map((v, i) => `${values.length === 1 ? 50 : (i / (values.length - 1)) * 100},${28 - ((v - min) / span) * 24}`).join(" ");
+  return (
+    <svg viewBox="0 0 100 32" className="h-8 w-full" aria-hidden preserveAspectRatio="none">
+      <polyline points={pts} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** 직전 진단과 비교한 변화. 결과 수치만 이 기기에 저장하고 사진은 저장하지 않는다. */
+function TrendCard({ history, onClear }: { history: DxRecord[]; onClear: () => void }) {
+  if (history.length === 0) return null;
+  if (history.length === 1) {
+    return (
+      <section className="dx-rise glass-surface mt-6 rounded-2xl p-4" aria-label="변화 추적">
+        <div className="text-[11px] tracking-brand text-muted-foreground uppercase">변화 추적</div>
+        <p className="mt-2 text-[13px] leading-[1.6] text-ink">첫 기록이 저장됐어요. 같은 자리를 다시 진단하면 병변 수와 피부 컨디션이 어떻게 달라졌는지 비교해 드려요.</p>
+        <p className="mt-1.5 text-[11px] text-charcoal/60">결과 수치만 이 기기에 저장하고, 사진은 저장하지 않아요.</p>
+      </section>
+    );
+  }
+  const cur = history[history.length - 1], prev = history[history.length - 2], first = history[0];
+  const changes = compare(prev, cur);
+  const days = daysBetween(first.at, cur.at);
+  const tone = (b: boolean | null) => (b === null ? "text-charcoal/60" : b ? "text-forest" : "text-plum-deep");
+  return (
+    <section className="dx-rise glass-surface mt-6 rounded-2xl p-4" aria-label="변화 추적">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] tracking-brand text-muted-foreground uppercase">변화 추적 · 기록 {history.length}회{days > 0 ? ` · ${days}일` : ""}</div>
+        {(prev.demo || cur.demo) && <span className="rounded-full bg-white/60 px-2 py-0.5 text-[10px] text-charcoal/65">예시 포함</span>}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+        {changes.map(c => (
+          <div key={c.key}>
+            <div className="flex items-baseline justify-between text-[12px]">
+              <span className="font-semibold text-ink">{c.label}</span>
+              <span className={`tnum text-[12px] font-semibold ${tone(c.better)}`}>
+                {c.from} → {c.to}{c.delta !== 0 && <> {c.delta < 0 ? "▼" : "▲"}</>}
+              </span>
+            </div>
+            <Spark values={history.map(h => h[c.key])} color="var(--plum)" />
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11px] leading-[1.5] text-charcoal/60">직전 진단과 비교한 값이에요. 결과 수치만 이 기기에 저장하고 사진은 저장하지 않아요.</p>
+      <button type="button" onClick={onClear} className="mt-1 text-[11px] text-charcoal/55 underline underline-offset-2">기록 지우기</button>
+    </section>
   );
 }
 
