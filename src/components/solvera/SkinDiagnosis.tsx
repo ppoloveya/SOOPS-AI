@@ -6,6 +6,10 @@ import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
 import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
 import { bounds, outlineLesion, outlinePath } from "@/lib/solvera/lesionOutline";
 import { fitWithin, PHOTO_QUALITY } from "@/lib/solvera/photos";
+import { REGIONS, fetchDailyWeather, isRegionKey, type RegionKey } from "@/lib/solvera/weather";
+import { loadSession } from "@/lib/solvera/storage";
+import { careTips, gauges, pickToday } from "@/lib/solvera/todayCare";
+import type { WeatherDay } from "@/lib/solvera/types";
 import { buildRoutine } from "@/lib/solvera/routine";
 import { appendHistory, clearHistory, compare, daysBetween, loadHistory, toRecord, type DxRecord } from "@/lib/solvera/dxHistory";
 
@@ -304,6 +308,76 @@ function TrendCard({ history, onClear }: { history: DxRecord[]; onClear: () => v
       </div>
       <p className="mt-3 text-[11px] leading-[1.5] text-charcoal/60">직전 진단과 비교한 값이에요. 결과 수치만 이 기기에 저장하고 사진은 저장하지 않아요.</p>
       <button type="button" onClick={onClear} className="mt-1 text-[11px] text-charcoal/55 underline underline-offset-2">기록 지우기</button>
+    </section>
+  );
+}
+
+const REGION_KEY = "soopsai.dx.region";
+const GAUGE_TONE = { good: "bg-moss/20 text-forest", warn: "bg-lilac/30 text-plum", bad: "bg-rose/30 text-plum-deep" } as const;
+
+/** 지역을 고르면 오늘의 자외선·미세먼지·습도·기온으로 관리 팁을 보여준다. 정확한 위치는 쓰지 않고 시·도 대표 좌표만 날씨 서비스에 보낸다. */
+function TodayCareCard({ skin, className = "" }: { skin?: Diagnosis["skin"]; className?: string }) {
+  const [region, setRegion] = useState<RegionKey>("seoul");
+  const [state, setState] = useState<{ status: "loading" } | { status: "error" } | { status: "ok"; w: WeatherDay }>({ status: "loading" });
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(REGION_KEY); } catch { /* 무시 */ }
+    const fromSession = loadSession()?.region;
+    const pick = isRegionKey(saved) ? saved : isRegionKey(fromSession) ? fromSession : null;
+    if (pick) setRegion(pick);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setState({ status: "loading" });
+    fetchDailyWeather(region, 0).then(by => {
+      if (!alive) return;
+      const w = pickToday(by);
+      setState(w ? { status: "ok", w } : { status: "error" });
+    });
+    return () => { alive = false; };
+  }, [region, tick]);
+
+  const choose = (v: string) => {
+    if (!isRegionKey(v)) return;
+    setRegion(v);
+    try { localStorage.setItem(REGION_KEY, v); } catch { /* 무시 */ }
+  };
+
+  return (
+    <section className={`dx-rise glass-surface rounded-2xl p-4 ${className}`} aria-label="오늘의 날씨 관리">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] tracking-brand text-muted-foreground uppercase">오늘의 날씨 관리</div>
+        <select value={region} onChange={e => choose(e.target.value)} aria-label="지역 선택"
+          className="rounded-full border border-white/80 bg-white/60 px-3 py-1 text-[12px] font-semibold text-plum">
+          {(Object.keys(REGIONS) as RegionKey[]).map(k => <option key={k} value={k}>{REGIONS[k].label}</option>)}
+        </select>
+      </div>
+      {state.status === "loading" && <p className="mt-3 text-[12px] text-charcoal/65" role="status">오늘 날씨를 불러오는 중이에요…</p>}
+      {state.status === "error" && (
+        <p className="mt-3 text-[12px] text-charcoal/75" role="alert">날씨를 불러오지 못했어요. <button type="button" onClick={() => setTick(t => t + 1)} className="underline underline-offset-2">다시 시도</button></p>
+      )}
+      {state.status === "ok" && (
+        <>
+          <div className="mt-3 grid grid-cols-4 gap-1.5">
+            {gauges(state.w).map(g => (
+              <div key={g.label} className={`rounded-xl px-1 py-2 text-center ${GAUGE_TONE[g.tone]}`}>
+                <div className="text-[10px] opacity-80">{g.label}</div>
+                <div className="tnum text-[17px] font-semibold leading-tight">{g.value}</div>
+                <div className="text-[10.5px] font-semibold">{g.word}</div>
+              </div>
+            ))}
+          </div>
+          <ul className="mt-3 space-y-2">
+            {careTips(state.w, skin).map(t => (
+              <li key={t.text} className="flex gap-2 text-[12.5px] leading-[1.55] text-ink"><span aria-hidden>{t.icon}</span><span>{t.text}</span></li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[10.5px] text-charcoal/55">{REGIONS[region].label} 기준 · 날씨 정보 Open-Meteo · 위치는 시·도 단위만 사용해요</p>
+        </>
+      )}
     </section>
   );
 }
@@ -738,6 +812,7 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
       )}
 
       <RoutineCard d={d} />
+      <TodayCareCard skin={d.skin} />
 
       <section className={`dx-rise rounded-2xl p-4 ${REFERRAL_TONE[d.referral]}`} style={{ animationDelay: ".5s" }} aria-label="진료 안내">
         <div className="text-[14px] font-semibold">{d.referral}</div>
