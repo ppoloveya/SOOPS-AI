@@ -168,20 +168,21 @@ export function SkinDiagnosis() {
               </div>
             ) : (
               <>
-                <button type="button" onClick={() => input.current?.click()}
-                  className="mt-3 flex h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-plum/30 bg-white/40 text-plum">
-                  <span className="text-[28px] leading-none">＋</span>
-                  <span className="mt-2 text-[13px] font-semibold">사진 찍기 · 앨범에서 고르기</span>
-                </button>
-                <div className="mt-3 text-[11px] text-charcoal/65">또는 예시 사진으로 해보기</div>
+                <div className="mt-3 text-[13px] font-semibold text-ink">예시 사진으로 먼저 체험해 보세요</div>
+                <p className="mt-0.5 text-[11px] text-charcoal/65">하나를 누르면 바로 분석 과정을 보여드려요.</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {DEMO_CASES.map(c => (
-                    <button key={c.id} type="button" onClick={() => loadSample(c)} className="overflow-hidden rounded-xl border border-white/80 bg-white/40 text-left">
-                      <img src={c.photo} alt="" className="h-20 w-full object-cover" />
-                      <span className="block px-2.5 py-1.5 text-[11px] font-semibold text-plum">{c.title}</span>
+                    <button key={c.id} type="button" onClick={() => loadSample(c)} className="overflow-hidden rounded-xl border-2 border-plum/30 bg-white/50 text-left shadow-[0_10px_24px_-16px_rgba(44,26,83,0.5)] active:scale-[0.98]">
+                      <img src={c.photo} alt="" className="h-28 w-full object-cover" />
+                      <span className="block px-2.5 py-2 text-[12px] font-semibold text-plum">{c.title} <span aria-hidden>→</span></span>
                     </button>
                   ))}
                 </div>
+                <div className="mt-4 text-[11px] text-charcoal/65">내 사진으로 해보고 싶다면</div>
+                <button type="button" onClick={() => input.current?.click()}
+                  className="mt-1.5 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-plum/30 bg-white/30 text-[12px] font-semibold text-plum/80">
+                  <span className="text-[18px] leading-none">＋</span>사진 찍기 · 앨범에서 고르기
+                </button>
               </>
             )}
             <p className="mt-2 text-[11px] leading-[1.5] text-charcoal/65">고민 부위가 화면 가운데 오도록, 밝은 자연광에서 화장 없이 찍어주세요.</p>
