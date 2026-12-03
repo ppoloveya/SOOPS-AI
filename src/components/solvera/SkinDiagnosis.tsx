@@ -6,6 +6,7 @@ import { DEMO_CASES, type DemoCase } from "@/lib/solvera/demoCases";
 import { GRADES, NOTE_MAX, normalizeDiagnosis, type Diagnosis, type LesionType } from "@/lib/solvera/diagnosis";
 import { bounds, outlineLesion, outlinePath } from "@/lib/solvera/lesionOutline";
 import { fitWithin, PHOTO_QUALITY } from "@/lib/solvera/photos";
+import { buildRoutine } from "@/lib/solvera/routine";
 import { appendHistory, clearHistory, compare, daysBetween, loadHistory, toRecord, type DxRecord } from "@/lib/solvera/dxHistory";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
@@ -303,6 +304,34 @@ function TrendCard({ history, onClear }: { history: DxRecord[]; onClear: () => v
       </div>
       <p className="mt-3 text-[11px] leading-[1.5] text-charcoal/60">직전 진단과 비교한 값이에요. 결과 수치만 이 기기에 저장하고 사진은 저장하지 않아요.</p>
       <button type="button" onClick={onClear} className="mt-1 text-[11px] text-charcoal/55 underline underline-offset-2">기록 지우기</button>
+    </section>
+  );
+}
+
+function RoutineCard({ d }: { d: Diagnosis }) {
+  const r = buildRoutine(d);
+  return (
+    <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".45s" }} aria-label="오늘의 아침 루틴">
+      <div className="text-[11px] tracking-brand text-muted-foreground uppercase">오늘의 아침 루틴</div>
+      <div className="mt-1 text-[15px] font-semibold text-ink">{r.headline}</div>
+      <ol className="mt-3 space-y-2.5">
+        {r.steps.map((s, i) => (
+          <li key={s.label} className="flex gap-2.5 text-[12px] leading-[1.5]">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-plum text-[10px] font-bold text-white">{i + 1}</span>
+            <span>
+              <span className="font-semibold text-ink">{s.label}</span>
+              <span className="text-charcoal/75"> · {s.action}</span>
+              <span className="mt-1 flex flex-wrap gap-1">{s.ingredients.map(g => <span key={g} className="rounded-full bg-plum/10 px-2 py-0.5 text-[10.5px] text-plum">{g}</span>)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 grid grid-cols-2 gap-3 text-[11.5px] leading-[1.5]">
+        <div><div className="font-semibold text-forest">잘 맞는 성분</div><div className="mt-0.5 text-charcoal/75">{r.use.join(" · ")}</div></div>
+        <div><div className="font-semibold text-plum-deep">당분간 피하기</div><div className="mt-0.5 text-charcoal/75">{r.avoid.join(" · ")}</div></div>
+      </div>
+      <div className="mt-3 rounded-xl bg-white/50 p-3 text-[12px] leading-[1.55] text-ink"><span className="font-semibold">오늘의 메이크업 </span>{r.makeup}</div>
+      <p className="mt-2 text-[10.5px] leading-[1.5] text-charcoal/55">제품이 아니라 일반적인 성분과 사용 원칙이에요. 처방약은 피부과에서 받으세요.</p>
     </section>
   );
 }
@@ -707,6 +736,8 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
           </>}
         </section>
       )}
+
+      <RoutineCard d={d} />
 
       <section className={`dx-rise rounded-2xl p-4 ${REFERRAL_TONE[d.referral]}`} style={{ animationDelay: ".5s" }} aria-label="진료 안내">
         <div className="text-[14px] font-semibold">{d.referral}</div>
