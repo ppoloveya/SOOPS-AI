@@ -102,7 +102,7 @@ export function SkinDiagnosis() {
   const addChip = (chip: string) => setNote(n => (n.includes(chip) ? n : (n ? `${n.trim()} ${chip}.` : `${chip}.`)).slice(0, NOTE_MAX));
 
   const submit = async () => {
-    if (!photo || !consent) return;
+    if (!photo || (!consent && !demo)) return;
     setPhase("loading");
     setError("");
     setResult(null);
@@ -201,17 +201,21 @@ export function SkinDiagnosis() {
             <div className="tnum text-right text-[10px] text-muted-foreground">{note.length}/{NOTE_MAX}</div>
           </section>
 
-          <label className="mt-4 flex items-start gap-2.5 px-1 text-[12px] leading-[1.5] text-charcoal/80">
-            <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--plum)]" />
-            <span>사진과 느낀 점을 AI 분석을 위해 전송하는 데 동의해요. 분석에만 쓰고 저장하지 않아요.</span>
-          </label>
+          {demo ? (
+            <p className="mt-4 rounded-xl bg-white/45 px-3 py-2.5 text-[12px] leading-[1.5] text-charcoal/80">예시 사진은 서버로 보내지 않고 이 기기에서 바로 분석 과정을 보여드려요.</p>
+          ) : (
+            <label className="mt-4 flex items-start gap-2.5 px-1 text-[12px] leading-[1.5] text-charcoal/80">
+              <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--plum)]" />
+              <span>사진과 느낀 점을 AI 분석을 위해 전송하는 데 동의해요. 분석에만 쓰고 저장하지 않아요.</span>
+            </label>
+          )}
 
           {needCode && (
             <input value={code} onChange={e => setCode(e.target.value)} placeholder="시연 코드" aria-label="시연 코드"
               className="mt-3 w-full rounded-full border border-white/80 bg-white/50 px-4 py-2.5 text-[13px]" />
           )}
 
-          <button type="button" onClick={submit} disabled={!photo || !consent}
+          <button type="button" onClick={submit} disabled={!photo || (!consent && !demo)}
             className="glass-lucky mt-4 min-h-[52px] w-full rounded-full px-5 text-[13px] font-bold tracking-[0.08em] transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40">
             AI 진단 받기
           </button>
@@ -223,6 +227,7 @@ export function SkinDiagnosis() {
       {result && photo && (
         <div ref={resultRef} className="scroll-mt-4">
           <DiagnosisReport d={result} photoUrl={photo.url} />
+          <ShareButton d={result} />
           <button type="button" onClick={reset}
             className="glass-lucky mt-6 min-h-[52px] w-full rounded-full px-5 text-[13px] font-bold tracking-[0.08em] active:scale-[0.98]">
             다른 사진으로 다시 진단하기
@@ -236,6 +241,83 @@ export function SkinDiagnosis() {
 
       <p className="mt-8 text-center text-[10px] leading-[1.5] text-muted-foreground">SOOPS-AI 피부비서 · 사진은 저장하지 않아요</p>
     </div>
+  );
+}
+
+function summaryText(d: Diagnosis) {
+  const total = d.lesions.reduce((n, l) => n + l.count, 0);
+  const lines = [
+    `SOOPS-AI 피부 진단`,
+    `${d.acneType} · IGA ${d.grade}/4 (${d.gradeLabel}) · 병변 약 ${total}개`,
+    `수분 ${d.skin.hydration} · 유분 ${d.skin.oiliness} · 홍조 ${d.skin.redness} · ${d.skin.skinType} 피부`,
+    `안내: ${d.referral}`,
+    ...d.plan.slice(0, 2).map(a => `· ${a.when} — ${a.action}`),
+  ];
+  return lines.join("\n");
+}
+
+function ShareButton({ d }: { d: Diagnosis }) {
+  const [done, setDone] = useState(false);
+  const share = async () => {
+    const text = summaryText(d);
+    try {
+      if (navigator.share) await navigator.share({ title: "SOOPS-AI 피부 진단", text });
+      else { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 2000); }
+    } catch { /* 공유 취소 */ }
+  };
+  return (
+    <button type="button" onClick={share}
+      className="mt-6 flex min-h-[48px] w-full items-center justify-center rounded-full border border-plum/30 bg-white/50 px-5 text-[13px] font-semibold text-plum active:scale-[0.98]">
+      {done ? "복사됐어요 ✓" : "결과 요약 공유하기"}
+    </button>
+  );
+}
+
+const PIPELINE = [
+  ["사진 전처리", "이 기기에서 긴 변 1024px로 줄이고 위치·기기 정보(EXIF)를 지운 뒤 보내요."],
+  ["Claude 비전 분석", "사진과 느낀 점을 함께 보고 병변 유형·개수·위치, 피부 컨디션을 구조화된 형식으로 답해요."],
+  ["IGA 단계 판정", "피부과 임상에서 쓰는 IGA 0~4 기준에 맞춰 중증도를 정하고, 진료가 필요한지 가려요."],
+  ["윤곽 따기", "AI가 짚은 위치 주변의 붉은 영역을 사진 픽셀에서 직접 따서 병변 지도를 그려요."],
+  ["행동 계획", "오늘 밤부터 2주 후 점검까지 시간대별로 할 일과 피할 일을 만들어요."],
+];
+
+function HowItWorks() {
+  return (
+    <details className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".6s" }}>
+      <summary className="cursor-pointer text-[11px] tracking-brand text-muted-foreground uppercase">분석은 이렇게 이뤄져요</summary>
+      <ol className="mt-3 space-y-2.5">
+        {PIPELINE.map(([t, b], i) => (
+          <li key={t} className="flex gap-2.5 text-[12px] leading-[1.5]">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-plum text-[10px] font-bold text-white">{i + 1}</span>
+            <span><span className="font-semibold text-ink">{t}</span><span className="text-charcoal/70"> · {b}</span></span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-[11px] leading-[1.5] text-charcoal/60">수분·유분·홍조는 사진으로 본 추정치이고 기기로 잰 값이 아니에요.</p>
+    </details>
+  );
+}
+
+function SummaryStrip({ d, total }: { d: Diagnosis; total: number }) {
+  const sum = d.lesions.reduce((n, l) => n + l.count, 0) || 1;
+  return (
+    <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".05s" }} aria-label="한눈에 보기">
+      <div className="grid grid-cols-3 divide-x divide-white/70 text-center">
+        <div><div className="tnum text-[22px] font-semibold text-plum">{total}</div><div className="text-[10.5px] text-charcoal/65">보이는 병변</div></div>
+        <div><div className="tnum text-[22px] font-semibold text-plum">{d.grade}<span className="text-[12px] text-charcoal/50">/4</span></div><div className="text-[10.5px] text-charcoal/65">IGA 단계</div></div>
+        <div><div className="text-[13px] font-semibold leading-[1.6] text-plum">{d.referral.replace("로 지켜봐도 됨", " 관리")}</div><div className="text-[10.5px] text-charcoal/65">안내</div></div>
+      </div>
+      {d.lesions.length > 0 && (
+        <>
+          <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-white/60" aria-hidden>
+            {d.lesions.map((l, i) => <div key={i} style={{ width: `${(l.count / sum) * 100}%`, background: SPOT_COLOR[l.type] }} />)}
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-3 text-[10.5px] text-charcoal/70">
+            {d.lesions.map((l, i) => <span key={i}>{l.type} {l.count}</span>)}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -479,6 +561,7 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
   return (
     <div className="mt-6 space-y-4" aria-label="진단 결과">
       <MarkedPhoto url={photoUrl} d={d} />
+      <SummaryStrip d={d} total={total} />
 
       <section className="dx-rise rounded-2xl bg-gradient-to-br from-plum-deep to-plum p-5 text-white shadow-[0_24px_54px_-32px_rgba(44,26,83,0.6)]" style={{ animationDelay: ".1s" }}>
         <div className="flex items-center justify-between text-[10px] tracking-brand text-white/60 uppercase">
@@ -566,6 +649,8 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
         <div className="text-[14px] font-semibold">{d.referral}</div>
         {d.referralReason && <p className="mt-1 text-[12px] leading-[1.5] opacity-85">{d.referralReason}</p>}
       </section>
+
+      <HowItWorks />
     </div>
   );
 }
