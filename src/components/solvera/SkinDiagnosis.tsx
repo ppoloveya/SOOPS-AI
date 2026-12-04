@@ -11,7 +11,7 @@ import { loadSession } from "@/lib/solvera/storage";
 import { careTips, gauges, pickToday } from "@/lib/solvera/todayCare";
 import type { WeatherDay } from "@/lib/solvera/types";
 import { buildRoutine } from "@/lib/solvera/routine";
-import { ampouleFit, inAmpoule, AMPOULE } from "@/lib/solvera/ampoule";
+import { ampouleFit, ampouleLink, inAmpoule, AMPOULE } from "@/lib/solvera/ampoule";
 import { appendHistory, clearHistory, compare, daysBetween, loadHistory, toRecord, type DxRecord } from "@/lib/solvera/dxHistory";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
@@ -438,6 +438,29 @@ function RoutineCard({ d }: { d: Diagnosis }) {
   );
 }
 
+function AmpouleCard({ d }: { d: Diagnosis }) {
+  const a = ampouleLink(d);
+  const use = a.mode === "use";
+  return (
+    <section className={`dx-rise rounded-2xl p-4 ${use ? "bg-plum text-white" : "glass-surface"}`} style={{ animationDelay: ".47s" }} aria-label="내 결과와 숲사이 앰플">
+      <div className="flex items-center gap-3">
+        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[24px] ${use ? "bg-white/15" : "bg-plum/10"}`} aria-hidden>🌸</span>
+        <div className="min-w-0">
+          <div className={`text-[10.5px] tracking-brand uppercase ${use ? "text-white/70" : "text-muted-foreground"}`}>내 결과 × 숲사이 앰플</div>
+          <div className="text-[15px] font-semibold leading-[1.35]">{a.headline}</div>
+        </div>
+      </div>
+      <p className={`mt-3 text-[12.5px] leading-[1.6] ${use ? "text-white/90" : "text-charcoal/75"}`}>{a.body}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className={`rounded-full px-2.5 py-1 text-[10.5px] ${use ? "bg-white/15" : "bg-plum/10 text-plum"}`}>{AMPOULE.name} · {AMPOULE.volume}</span>
+        <span className={`rounded-full px-2.5 py-1 text-[10.5px] ${use ? "bg-white/15" : "bg-plum/10 text-plum"}`}>{AMPOULE.keyIngredients[0]}</span>
+      </div>
+      <a href={AMPOULE.reserveUrl} target="_blank" rel="noreferrer" className={`mt-3 flex min-h-[46px] w-full items-center justify-center rounded-full px-5 text-[13px] font-bold ${use ? "bg-white text-plum" : "bg-plum text-white"}`}>{a.cta} →</a>
+      <p className={`mt-2 text-[10.5px] leading-[1.5] ${use ? "text-white/60" : "text-charcoal/55"}`}>앰플은 화장품이고 여드름 치료제가 아니에요.</p>
+    </section>
+  );
+}
+
 function summaryText(d: Diagnosis) {
   const total = d.lesions.reduce((n, l) => n + l.count, 0);
   const lines = [
@@ -846,6 +869,7 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
       )}
 
       <RoutineCard d={d} />
+      <AmpouleCard d={d} />
       <TodayCareCard skin={d.skin} />
 
       <section className={`dx-rise rounded-2xl p-4 ${REFERRAL_TONE[d.referral]}`} style={{ animationDelay: ".5s" }} aria-label="진료 안내">

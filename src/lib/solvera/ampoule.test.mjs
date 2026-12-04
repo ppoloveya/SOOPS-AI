@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ampouleFit, inAmpoule, AMPOULE } from "./ampoule.ts";
+import { ampouleFit, ampouleLink, inAmpoule, AMPOULE } from "./ampoule.ts";
 
 const ok = { grade: 1, pustular: false, referral: "홈케어로 지켜봐도 됨" };
 
@@ -23,4 +23,16 @@ test("ingredient match only flags real ampoule ingredients", () => {
   assert.equal(inAmpoule("지리산 찔레꽃 추출물"), true);
   assert.equal(inAmpoule("판테놀"), false);
   assert.equal(inAmpoule("세라마이드"), false);
+});
+
+const skin = { hydration: 35, oiliness: 40, redness: 55 };
+
+test("link card always exists: use for home care, later (no usage advice) for doctor-first", () => {
+  const u = ampouleLink({ ...ok, skin });
+  assert.equal(u.mode, "use");
+  assert.ok(u.body.includes("수분 35") && u.body.includes("홍조 55"));
+  const l = ampouleLink({ ...ok, pustular: true, referral: "피부과 진료 권장", skin });
+  assert.equal(l.mode, "later");
+  assert.ok(l.body.includes("권하지 않아요"));
+  assert.ok(!/(개선|치료해)/.test(u.body + l.body));
 });
