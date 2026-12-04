@@ -11,6 +11,7 @@ import { loadSession } from "@/lib/solvera/storage";
 import { careTips, gauges, pickToday } from "@/lib/solvera/todayCare";
 import type { WeatherDay } from "@/lib/solvera/types";
 import { buildRoutine } from "@/lib/solvera/routine";
+import { ampouleFit, inAmpoule, AMPOULE } from "@/lib/solvera/ampoule";
 import { appendHistory, clearHistory, compare, daysBetween, loadHistory, toRecord, type DxRecord } from "@/lib/solvera/dxHistory";
 
 const NOTE_CHIPS = ["욱신거리고 아파요", "고름이 보여요", "3일째 안 들어가요", "생리 전이에요", "잠을 못 잤어요", "새 제품을 썼어요", "만지면 열감이 있어요"];
@@ -382,30 +383,57 @@ function TodayCareCard({ skin, className = "" }: { skin?: Diagnosis["skin"]; cla
   );
 }
 
+function whenIcon(w: string) {
+  if (/아침|기상/.test(w)) return "🌅";
+  if (/낮|점심|외출/.test(w)) return "☀️";
+  if (/저녁|밤|취침|자기/.test(w)) return "🌙";
+  if (/점검|확인|기록/.test(w)) return "📷";
+  if (/매일|계속|꾸준/.test(w)) return "🔁";
+  if (/주|일|이후|뒤/.test(w)) return "📅";
+  return "⏱️";
+}
+
+const STEP_ICON: Record<string, string> = { 세안: "🫧", "숲사이 앰플": "🌸", 진정: "🌿", 보습: "💧", "자외선 차단": "☀️", "농포 부위": "🩹" };
+
 function RoutineCard({ d }: { d: Diagnosis }) {
-  const r = buildRoutine(d);
+  const base = buildRoutine(d);
+  const amp = ampouleFit(d);
+  // 앰플 단계는 세안 바로 뒤(보습 전)에 끼운다
+  const r = amp ? { ...base, steps: [base.steps[0], amp, ...base.steps.slice(1)] } : base;
+  const [open, setOpen] = useState(amp ? 1 : 0);
+  const cur = r.steps[Math.min(open, r.steps.length - 1)];
+  const isAmp = cur.label === "숲사이 앰플";
   return (
     <section className="dx-rise glass-surface rounded-2xl p-4" style={{ animationDelay: ".45s" }} aria-label="오늘의 아침 루틴">
       <div className="text-[11px] tracking-brand text-muted-foreground uppercase">오늘의 아침 루틴</div>
       <div className="mt-1 text-[15px] font-semibold text-ink">{r.headline}</div>
-      <ol className="mt-3 space-y-2.5">
-        {r.steps.map((s, i) => (
-          <li key={s.label} className="flex gap-2.5 text-[12px] leading-[1.5]">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-plum text-[10px] font-bold text-white">{i + 1}</span>
-            <span>
-              <span className="font-semibold text-ink">{s.label}</span>
-              <span className="text-charcoal/75"> · {s.action}</span>
-              <span className="mt-1 flex flex-wrap gap-1">{s.ingredients.map(g => <span key={g} className="rounded-full bg-plum/10 px-2 py-0.5 text-[10.5px] text-plum">{g}</span>)}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-4 grid grid-cols-2 gap-3 text-[11.5px] leading-[1.5]">
-        <div><div className="font-semibold text-forest">잘 맞는 성분</div><div className="mt-0.5 text-charcoal/75">{r.use.join(" · ")}</div></div>
-        <div><div className="font-semibold text-plum-deep">당분간 피하기</div><div className="mt-0.5 text-charcoal/75">{r.avoid.join(" · ")}</div></div>
+      <div className="-mx-1 mt-2 flex items-start gap-1 overflow-x-auto px-1 pb-1 pt-2" role="tablist" aria-label="루틴 단계">
+        {r.steps.map((st, i) => {
+          const on = i === open, brand = st.label === "숲사이 앰플";
+          return (
+            <div key={st.label} className="flex shrink-0 items-start gap-1">
+              {i > 0 && <span className="mt-4 text-[11px] text-charcoal/30" aria-hidden>›</span>}
+              <button type="button" role="tab" aria-selected={on} onClick={() => setOpen(i)} className="flex w-[58px] flex-col items-center gap-1 text-center">
+                <span className={`flex h-11 w-11 items-center justify-center rounded-full text-[20px] transition ${brand ? "bg-plum text-white" : "bg-white/70"} ${on ? "ring-2 ring-plum ring-offset-2 ring-offset-transparent" : ""}`}>{STEP_ICON[st.label] ?? "•"}</span>
+                <span className={`text-[10.5px] leading-[1.25] ${on ? "font-semibold text-ink" : "text-charcoal/65"}`}>{st.label}</span>
+              </button>
+            </div>
+          );
+        })}
       </div>
-      <div className="mt-3 rounded-xl bg-white/50 p-3 text-[12px] leading-[1.55] text-ink"><span className="font-semibold">오늘의 메이크업 </span>{r.makeup}</div>
-      <p className="mt-2 text-[10.5px] leading-[1.5] text-charcoal/55">제품이 아니라 일반적인 성분과 사용 원칙이에요. 처방약은 피부과에서 받으세요.</p>
+      <div className={`mt-2 rounded-xl p-3 text-[12.5px] leading-[1.55] ${isAmp ? "bg-plum/10" : "bg-white/55"}`} role="tabpanel">
+        <div className="text-ink">{cur.action}</div>
+        <span className="mt-1.5 flex flex-wrap gap-1">{cur.ingredients.map(g => <span key={g} className="rounded-full bg-white/80 px-2 py-0.5 text-[10.5px] text-plum">{g}{!isAmp && inAmpoule(g) ? " · 앰플에 있어요" : ""}</span>)}</span>
+        {isAmp && amp && <span className="mt-1.5 block text-[10.5px] leading-[1.45] text-charcoal/60">{AMPOULE.name} ({AMPOULE.volume}) · {amp.note}</span>}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-semibold text-forest">좋아요</span>{r.use.map(u => <span key={u} className="rounded-full bg-forest/10 px-2 py-0.5 text-forest">{u}</span>)}
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+        <span className="font-semibold text-plum-deep">피해요</span>{r.avoid.map(u => <span key={u} className="rounded-full bg-plum-deep/10 px-2 py-0.5 text-plum-deep">{u}</span>)}
+      </div>
+      <details className="mt-3 text-[12px] leading-[1.55] text-ink"><summary className="cursor-pointer text-charcoal/70">오늘의 메이크업 보기</summary><p className="mt-1">{r.makeup}</p></details>
+      <p className="mt-2 text-[10.5px] leading-[1.5] text-charcoal/55">{amp ? "숲사이 앰플 단계 외에는 일반적인 성분과 사용 원칙이에요. " : "제품이 아니라 일반적인 성분과 사용 원칙이에요. "}처방약은 피부과에서 받으세요.</p>
     </section>
   );
 }
@@ -793,21 +821,27 @@ function DiagnosisReport({ d, photoUrl }: { d: Diagnosis; photoUrl: string }) {
             <span className="rounded-full bg-plum/10 px-2 py-0.5 text-[10px] text-plum">{d.acneType.split("(")[0]} · {d.gradeLabel}</span>
           </div>
           {d.plan.length > 0 && (
-            <ol className="relative mt-3 space-y-3 border-l border-plum/25 pl-4">
+            <ul className="mt-3 space-y-2">
               {d.plan.map((a, i) => (
-                <li key={i} className="relative">
-                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-plum" aria-hidden />
-                  <div className="text-[10px] font-bold tracking-[0.08em] text-plum">{a.when}</div>
-                  <div className="mt-0.5 text-[13px] font-semibold leading-[1.5] text-ink">{a.action}</div>
-                  {a.why && <div className="mt-0.5 text-[11px] leading-[1.5] text-charcoal/65">{a.why}</div>}
+                <li key={i} className="rounded-xl bg-white/55 p-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-plum/10 text-[18px]" aria-hidden>{whenIcon(a.when)}</span>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold tracking-[0.08em] text-plum">{a.when}</div>
+                      <div className="text-[13px] font-semibold leading-[1.45] text-ink">{a.action}</div>
+                    </div>
+                  </div>
+                  {a.why && <details className="mt-1 pl-[46px] text-[11px] leading-[1.5] text-charcoal/65"><summary className="cursor-pointer text-plum/80">왜 그런가요?</summary><p className="mt-0.5">{a.why}</p></details>}
                 </li>
               ))}
-            </ol>
+            </ul>
           )}
-          {d.avoid.length > 0 && <>
-            <div className="mt-4 text-[11px] tracking-brand text-muted-foreground uppercase">피해주세요</div>
-            <ul className="mt-2 space-y-1.5 text-[13px] leading-[1.5] text-ink">{d.avoid.map((t, i) => <li key={i} className="flex gap-2"><span className="text-plum-deep">✕</span>{t}</li>)}</ul>
-          </>}
+          {d.avoid.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-plum-deep">✕ 피해주세요</span>
+              {d.avoid.map((t, i) => <span key={i} className="rounded-full bg-plum-deep/10 px-2.5 py-1 text-[11.5px] leading-[1.35] text-plum-deep">{t}</span>)}
+            </div>
+          )}
         </section>
       )}
 
